@@ -38,7 +38,6 @@ function buildPrompt({
   category,
   address,
   experienceInput,
-  likedMostInput,
   additionalFeedback,
   sentiment,
   length,
@@ -52,9 +51,17 @@ function buildPrompt({
     : LENGTH_GUIDANCE[length] || LENGTH_GUIDANCE.medium;
   const languageHint = LANGUAGE_GUIDANCE[language] || LANGUAGE_GUIDANCE.English;
 
+  const experienceText = String(experienceInput || '').trim();
+  const feedbackText = String(additionalFeedback || '').trim();
+  const hasDetails = Boolean(experienceText || feedbackText);
+
   const outputRule = isAll
     ? '5. Return ONLY a valid JSON object with exactly three keys: "short", "medium" and "detailed". Each value is a string holding that version of the review. No markdown, no code fences, no extra text.'
     : '5. Return ONLY the review text itself — no quotation marks, no title, no preamble, and no explanation.';
+
+  const noDetailsRule = hasDetails
+    ? null
+    : '6. The customer gave NO specific details. Write a short, general and honest review that matches the sentiment. Do NOT mention any specific dish, item, service, staff member, price, event or incident. For "Constructive Feedback", stay polite and general (for example, say there is some room for improvement) without inventing specific complaints.';
 
   const systemPrompt = [
     'You are an assistant that helps real customers polish their own feedback into an authentic, natural, human-sounding customer review.',
@@ -64,19 +71,21 @@ function buildPrompt({
     '3. Avoid robotic buzzwords, hashtags, emojis spam, or exaggerated marketing hype.',
     '4. Match the customer\'s chosen sentiment honestly without overclaiming.',
     outputRule,
+    noDetailsRule,
     categoryHint,
     lengthHint,
     languageHint,
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const userPrompt = [
     `Business Name: ${businessName}`,
     `Business Category: ${category}`,
     address ? `Location: ${address}` : null,
     `Customer Sentiment: ${sentiment}`,
-    `How was their experience: ${experienceInput}`,
-    likedMostInput ? `What they liked most: ${likedMostInput}` : null,
-    additionalFeedback ? `Additional feedback: ${additionalFeedback}` : null,
+    experienceText ? `How was their experience: ${experienceText}` : null,
+    feedbackText ? `Additional feedback: ${feedbackText}` : null,
     `Writing variation style token: ${variationSeed || 'standard'}`,
   ]
     .filter(Boolean)
