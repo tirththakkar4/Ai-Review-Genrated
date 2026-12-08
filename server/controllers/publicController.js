@@ -145,7 +145,8 @@ async function generatePublicReview(req, res, next) {
     const allowedSentiments = ['Positive', 'Neutral', 'Constructive Feedback'];
     const sentiment = allowedSentiments.includes(body.sentiment) ? body.sentiment : 'Positive';
 
-    const allowedLengths = ['short', 'medium', 'detailed'];
+    // 'all' = generate short, medium and detailed in a single AI call
+    const allowedLengths = ['short', 'medium', 'detailed', 'all'];
     const length = allowedLengths.includes(body.length) ? body.length : 'medium';
 
     const allowedLanguages = ['English', 'Hindi', 'Gujarati'];
@@ -169,6 +170,9 @@ async function generatePublicReview(req, res, next) {
       variationSeed,
     });
 
+    // The database only stores one length per record, so 'all' is saved as 'medium'
+    const storedLength = length === 'all' ? 'medium' : length;
+
     await Promise.all([
       ReviewGeneration.create({
         businessId: business.businessId,
@@ -177,7 +181,7 @@ async function generatePublicReview(req, res, next) {
         likedMostInput,
         additionalFeedback,
         sentiment,
-        length,
+        length: storedLength,
         language,
         generatedText: aiResult.text,
         aiProvider: aiResult.provider,
@@ -190,14 +194,15 @@ async function generatePublicReview(req, res, next) {
         eventType: 'review_generation',
         sessionId,
         userAgent: cleanText(req.headers['user-agent'] || '', 300),
-        metadata: { sentiment, length, language },
+        metadata: { sentiment, length: storedLength, language },
       }),
     ]);
 
     return res.json({
       success: true,
       review: aiResult.text,
-      length,
+      ...(aiResult.reviews ? { reviews: aiResult.reviews } : {}),
+      length: storedLength,
       language,
       sentiment,
       provider: aiResult.provider,
