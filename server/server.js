@@ -27,19 +27,26 @@ app.use(
   })
 );
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-      const cleanOrigin = origin.replace(/\/+$/, '');
-      if (env.clientUrls.includes(cleanOrigin)) {
-        return callback(null, true);
-      }
-      return callback(new Error('Not allowed by CORS'));
-    },
-    credentials: true,
-  })
-);
+const corsMiddleware = cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    const cleanOrigin = origin.replace(/\/+$/, '');
+    if (env.clientUrls.includes(cleanOrigin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Not allowed by CORS'));
+  },
+  credentials: true,
+});
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  const sameOrigin =
+    origin &&
+    origin.replace(/\/+$/, '') === `${req.protocol}://${req.get('host')}`;
+  if (!origin || sameOrigin) return next();
+  return corsMiddleware(req, res, next);
+});
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
