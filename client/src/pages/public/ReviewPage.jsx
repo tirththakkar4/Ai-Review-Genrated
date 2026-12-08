@@ -25,6 +25,16 @@ const LENGTHS = [
   { value: 'detailed', label: 'Detailed Review' },
 ];
 
+// Style for a length button that has already been used (greyed out)
+const USED_BTN_STYLE = {
+  background: '#e7e5e0',
+  color: '#9a968c',
+  borderColor: '#d6d3cc',
+  boxShadow: 'none',
+  cursor: 'not-allowed',
+  opacity: 0.8,
+};
+
 function WhatsAppBrandIcon() {
   return (
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -68,7 +78,6 @@ export default function ReviewPage() {
   const [business, setBusiness] = useState(null);
 
   const [experienceInput, setExperienceInput] = useState('');
-  const [likedMostInput, setLikedMostInput] = useState('');
   const [additionalFeedback, setAdditionalFeedback] = useState('');
   const [sentiment, setSentiment] = useState('Positive');
   const [length, setLength] = useState('medium');
@@ -79,7 +88,12 @@ export default function ReviewPage() {
   const [aiError, setAiError] = useState('');
   const [copiedRecently, setCopiedRecently] = useState(false);
 
+  // Lengths (short / medium / detailed) already generated once. Each can be used only one time.
+  const [usedLengths, setUsedLengths] = useState([]);
+
   const trackedVisitRef = useRef('');
+  // Synchronous guard so rapid / angry multi-clicks can never fire two requests
+  const generatingRef = useRef(false);
 
   useEffect(() => {
     let mounted = true;
@@ -88,6 +102,7 @@ export default function ReviewPage() {
     setBusiness(null);
     setGeneratedReview('');
     setAiError('');
+    setUsedLengths([]);
 
     publicService
       .getBusinessBySlug(slug)
@@ -135,19 +150,25 @@ export default function ReviewPage() {
   }, [slug, searchParams]);
 
   const requestReviewGeneration = async (overrideLength = length) => {
-    if (!experienceInput.trim() || experienceInput.trim().length < 3) {
-      toast.error('Please tell us how your experience was first.');
+    // Block double-clicks while a request is running
+    if (generatingRef.current) return;
+
+    // Block a length that was already used once
+    if (usedLengths.includes(overrideLength)) {
+      toast.error('This review length was already used. Please choose another one.');
       return;
     }
 
+    generatingRef.current = true;
     setGenerating(true);
     setAiError('');
     setLength(overrideLength);
+    // Lock this length immediately (greys the button right on click)
+    setUsedLengths((prev) => (prev.includes(overrideLength) ? prev : [...prev, overrideLength]));
 
     try {
       const res = await publicService.generateReview(slug, {
         experienceInput: experienceInput.trim(),
-        likedMostInput: likedMostInput.trim(),
         additionalFeedback: additionalFeedback.trim(),
         sentiment,
         length: overrideLength,
@@ -157,7 +178,15 @@ export default function ReviewPage() {
       });
       setGeneratedReview(res.review || '');
       toast.success('Your review draft is ready!');
+
+      // Move the dropdown to the next length that is still available
+      const nextAvailable = LENGTHS.find(
+        (l) => l.value !== overrideLength && !usedLengths.includes(l.value)
+      );
+      if (nextAvailable) setLength(nextAvailable.value);
     } catch (err) {
+      // Request failed: give the length back so the user can retry
+      setUsedLengths((prev) => prev.filter((v) => v !== overrideLength));
       const msg = getApiErrorMessage(
         err,
         'Unable to generate review right now. Please try again.'
@@ -165,6 +194,7 @@ export default function ReviewPage() {
       setAiError(msg);
       toast.error(msg);
     } finally {
+      generatingRef.current = false;
       setGenerating(false);
     }
   };
@@ -309,6 +339,9 @@ export default function ReviewPage() {
     business?.instagram?.enabled && isSafeHttpUrl(business?.instagram?.url)
   );
 
+  const allLengthsUsed = LENGTHS.every((l) => usedLengths.includes(l.value));
+  const selectedLengthUsed = usedLengths.includes(length);
+
   return (
     <div className="public-page">
       <div className="public-container animate-enter">
@@ -339,7 +372,7 @@ export default function ReviewPage() {
 
           <div className="form-field">
             <label className="form-label" htmlFor="exp-input">
-              How was your experience? *
+              How was your experience?
             </label>
             <textarea
               id="exp-input"
@@ -348,20 +381,6 @@ export default function ReviewPage() {
               placeholder={`Tell us about your visit to ${business.businessName}...`}
               value={experienceInput}
               onChange={(e) => setExperienceInput(e.target.value)}
-            />
-          </div>
-
-          <div className="form-field">
-            <label className="form-label" htmlFor="liked-input">
-              What did you like the most?
-            </label>
-            <input
-              id="liked-input"
-              type="text"
-              className="form-input"
-              placeholder="e.g. Warm hospitality, cleanliness, quality..."
-              value={likedMostInput}
-              onChange={(e) => setLikedMostInput(e.target.value)}
             />
           </div>
 
@@ -431,7 +450,7 @@ export default function ReviewPage() {
                 onChange={(e) => setLength(e.target.value)}
               >
                 {LENGTHS.map((l) => (
-                  <option key={l.value} value={l.value}>
+                  <option key={l.value} value={l.value} disabled={usedLengths.includes(l.value)}>
                     {l.label}
                   </option>
                 ))}
@@ -443,7 +462,12 @@ export default function ReviewPage() {
             type="button"
             className="btn-ai-generate"
             onClick={() => requestReviewGeneration(length)}
-            disabled={generating}
+            disabled={generating || selectedLengthUsed}
+            style={
+              selectedLengthUsed && !generating
+                ? { ...USED_BTN_STYLE, background: '#d9d7d1' }
+                : undefined
+            }
           >
             {generating ? (
               <>
@@ -453,7 +477,13 @@ export default function ReviewPage() {
             ) : (
               <>
                 <Sparkles size={17} />
-                <span>Generate Review</span>
+                <span>
+                  {allLengthsUsed
+                    ? 'All review lengths used'
+                    : selectedLengthUsed
+                    ? 'Choose another length'
+                    : 'Generate Review'}
+                </span>
               </>
             )}
           </button>
@@ -481,7 +511,7 @@ export default function ReviewPage() {
                 className="public-btn-outline"
                 style={{ alignSelf: 'flex-start' }}
                 onClick={() => requestReviewGeneration(length)}
-                disabled={generating}
+                disabled={generating || selectedLengthUsed}
               >
                 <RefreshCw size={14} />
                 <span>Retry AI Generation</span>
@@ -523,15 +553,6 @@ export default function ReviewPage() {
               />
 
               <div className="review-tools">
-                <button
-                  type="button"
-                  className="public-btn-outline"
-                  onClick={() => requestReviewGeneration(length)}
-                  disabled={generating}
-                >
-                  <RefreshCw size={13.5} />
-                  <span>Regenerate Review</span>
-                </button>
                 <button type="button" className="public-btn-outline" onClick={handleCopyOnly}>
                   {copiedRecently ? <Check size={13.5} color="#16a34a" /> : <Copy size={13.5} />}
                   <span>{copiedRecently ? 'Copied' : 'Copy Review'}</span>
@@ -539,19 +560,30 @@ export default function ReviewPage() {
               </div>
 
               <div className="pill-group">
-                {LENGTHS.map((l) => (
-                  <button
-                    key={l.value}
-                    type="button"
-                    className={`pill-btn ${length === l.value ? 'active' : ''}`}
-                    style={{ minHeight: 34, fontSize: 12 }}
-                    onClick={() => requestReviewGeneration(l.value)}
-                    disabled={generating}
-                  >
-                    {l.label}
-                  </button>
-                ))}
+                {LENGTHS.map((l) => {
+                  const used = usedLengths.includes(l.value);
+                  return (
+                    <button
+                      key={l.value}
+                      type="button"
+                      className="pill-btn"
+                      style={{
+                        minHeight: 34,
+                        fontSize: 12,
+                        ...(used ? USED_BTN_STYLE : {}),
+                      }}
+                      onClick={() => requestReviewGeneration(l.value)}
+                      disabled={generating || used}
+                      aria-disabled={generating || used}
+                    >
+                      {l.label}
+                    </button>
+                  );
+                })}
               </div>
+              <p style={{ margin: 0, fontSize: 11.5, color: '#6b675e' }}>
+                Each review length can be generated only once.
+              </p>
             </div>
           )}
 
