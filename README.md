@@ -127,4 +127,4 @@ Build Command: npm install && npm run build
 Start Command: npm start
 ```
 
-The root `postinstall` script installs the server and client dependencies, and the root `build` script builds the client. Configure `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, and `PUBLIC_APP_URL` in the Render environment settings. Set the client and public URLs to the deployed service URL.
+The root `postinstall` script installs the server and client dependencies, and the root `build` script builds the client. Configure `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, and `PUBLIC_APP_URL` in the Render environment settings. `MONGODB_URI` must point to an externally hosted MongoDB instance, such as MongoDB Atlas; `localhost` is not available inside the Render service. Set the client and public URLs to the deployed service URL, and allow connections from Render in your database provider's network settings.
