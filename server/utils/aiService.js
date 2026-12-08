@@ -21,6 +21,12 @@ const LENGTH_GUIDANCE = {
   detailed: 'Write a rich, thoughtful 6-8 sentence review (around 100-150 words).',
 };
 
+const ALL_LENGTHS_GUIDANCE =
+  'Write THREE versions of the same review, all based on the same customer facts: ' +
+  '"short" (2-3 sentences, around 25-45 words), ' +
+  '"medium" (4-5 sentences, around 55-90 words), and ' +
+  '"detailed" (6-8 sentences, around 100-150 words).';
+
 const LANGUAGE_GUIDANCE = {
   English: 'Write the review strictly in natural, fluent English.',
   Hindi: 'Write the review strictly in natural, fluent Hindi (Devanagari script).',
@@ -39,9 +45,16 @@ function buildPrompt({
   language,
   variationSeed,
 }) {
+  const isAll = length === 'all';
   const categoryHint = CATEGORY_CONTEXT[category] || CATEGORY_CONTEXT.Other;
-  const lengthHint = LENGTH_GUIDANCE[length] || LENGTH_GUIDANCE.medium;
+  const lengthHint = isAll
+    ? ALL_LENGTHS_GUIDANCE
+    : LENGTH_GUIDANCE[length] || LENGTH_GUIDANCE.medium;
   const languageHint = LANGUAGE_GUIDANCE[language] || LANGUAGE_GUIDANCE.English;
+
+  const outputRule = isAll
+    ? '5. Return ONLY a valid JSON object with exactly three keys: "short", "medium" and "detailed". Each value is a string holding that version of the review. No markdown, no code fences, no extra text.'
+    : '5. Return ONLY the review text itself — no quotation marks, no title, no preamble, and no explanation.';
 
   const systemPrompt = [
     'You are an assistant that helps real customers polish their own feedback into an authentic, natural, human-sounding customer review.',
@@ -50,7 +63,7 @@ function buildPrompt({
     '2. Mention the exact business name naturally.',
     '3. Avoid robotic buzzwords, hashtags, emojis spam, or exaggerated marketing hype.',
     '4. Match the customer\'s chosen sentiment honestly without overclaiming.',
-    '5. Return ONLY the review text itself — no quotation marks, no title, no preamble, and no explanation.',
+    outputRule,
     categoryHint,
     lengthHint,
     languageHint,
@@ -69,7 +82,12 @@ function buildPrompt({
     .filter(Boolean)
     .join('\n');
 
-  return { systemPrompt, userPrompt };
+  return {
+    systemPrompt,
+    userPrompt,
+    expectJson: isAll,
+    maxTokens: isAll ? 2000 : 450,
+  };
 }
 
 class AiServiceError extends Error {
@@ -80,7 +98,7 @@ class AiServiceError extends Error {
   }
 }
 
-async function callGemini({ systemPrompt, userPrompt }) {
+async function callGemini({ systemPrompt, userPrompt, maxTokens, expectJson }) {
   if (!env.geminiApiKey) {
     throw new AiServiceError(
       'AI review service is not configured. Please add GEMINI_API_KEY in server/.env (or switch AI_PROVIDER=openai with OPENAI_API_KEY).',
@@ -108,10 +126,11 @@ async function callGemini({ systemPrompt, userPrompt }) {
       ],
       generationConfig: {
         temperature: 0.75,
-        maxOutputTokens: 450,
+        maxOutputTokens: maxTokens || 450,
+        ...(expectJson ? { responseMimeType: 'application/json' } : {}),
       },
     }),
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(30000),
   });
 
   const data = await response.json().catch(() => null);
@@ -137,7 +156,7 @@ async function callGemini({ systemPrompt, userPrompt }) {
   };
 }
 
-async function callOpenAI({ systemPrompt, userPrompt }) {
+async function callOpenAI({ systemPrompt, userPrompt, maxTokens, expectJson }) {
   if (!env.openaiApiKey) {
     throw new AiServiceError(
       'AI review service is not configured. Please add OPENAI_API_KEY in server/.env (or switch AI_PROVIDER=gemini with GEMINI_API_KEY).',
@@ -155,13 +174,14 @@ async function callOpenAI({ systemPrompt, userPrompt }) {
     body: JSON.stringify({
       model: env.openaiModel,
       temperature: 0.75,
-      max_tokens: 450,
+      max_tokens: maxTokens || 450,
+      ...(expectJson ? { response_format: { type: 'json_object' } } : {}),
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
     }),
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(30000),
   });
 
   const data = await response.json().catch(() => null);
@@ -184,7 +204,7 @@ async function callOpenAI({ systemPrompt, userPrompt }) {
   };
 }
 
-async function callGroq({ systemPrompt, userPrompt }) {
+async function callGroq({ systemPrompt, userPrompt, maxTokens, expectJson }) {
   if (!groqApiKey) {
     throw new AiServiceError(
       'Groq is not configured. Please add GROQ_API_KEY.',
@@ -202,13 +222,14 @@ async function callGroq({ systemPrompt, userPrompt }) {
     body: JSON.stringify({
       model: groqModel,
       temperature: 0.75,
-      max_tokens: 450,
+      max_tokens: maxTokens || 450,
+      ...(expectJson ? { response_format: { type: 'json_object' } } : {}),
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
     }),
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(30000),
   });
 
   const data = await response.json().catch(() => null);
@@ -237,6 +258,41 @@ const PROVIDERS = {
   groq: callGroq,
 };
 
+function parseAllLengths(rawText) {
+  const cleaned = String(rawText || '').replace(/```json|```/gi, '').trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+
+  let data;
+  try {
+    data = JSON.parse(cleaned.slice(start, end + 1));
+  } catch (err) {
+    throw new AiServiceError('AI returned an unexpected format. Please try again.', 502, 'AI_BAD_FORMAT');
+  }
+
+  const pick = (key) => String(data?.[key] || '').replace(/^["“]|["”]$/g, '').trim();
+  const reviews = {
+    short: pick('short'),
+    medium: pick('medium'),
+    detailed: pick('detailed'),
+  };
+
+  if (!reviews.short || !reviews.medium || !reviews.detailed) {
+    throw new AiServiceError('AI returned an incomplete response. Please try again.', 502, 'AI_BAD_FORMAT');
+  }
+
+  return reviews;
+}
+
+async function runProvider(name, prompt) {
+  const result = await PROVIDERS[name](prompt);
+  if (prompt.expectJson) {
+    const reviews = parseAllLengths(result.text);
+    return { ...result, text: reviews.medium, reviews };
+  }
+  return result;
+}
+
 async function generateReviewWithAI(params) {
   const prompt = buildPrompt(params);
   const primary = String(env.aiProvider || 'gemini').toLowerCase();
@@ -250,13 +306,13 @@ async function generateReviewWithAI(params) {
   }
 
   try {
-    return await PROVIDERS[primary](prompt);
+    return await runProvider(primary, prompt);
   } catch (err) {
-    // Primary failed (limit reached, 429, timeout, missing key) -> try Groq
+    // Primary failed (limit reached, 429, timeout, bad format) -> try Groq
     if (primary !== 'groq' && groqApiKey) {
       console.error(`${primary} failed (${err.message}). Switching to Groq...`);
       try {
-        return await callGroq(prompt);
+        return await runProvider('groq', prompt);
       } catch (groqErr) {
         console.error('Groq fallback also failed:', groqErr.message);
         throw groqErr;
