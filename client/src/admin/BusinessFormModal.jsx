@@ -199,8 +199,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div className="form-grid-2">
             <div className="form-field">
-              <label className="form-label">1. Business Name *</label>
+              <label className="form-label" htmlFor="business-name">
+                1. Business Name *
+              </label>
               <input
+                id="business-name"
                 type="text"
                 className="form-input"
                 placeholder="e.g. GJ3 Kathiyawadi"
@@ -211,8 +214,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
             </div>
 
             <div className="form-field">
-              <label className="form-label">2. Business Category *</label>
+              <label className="form-label" htmlFor="business-category">
+                2. Business Category *
+              </label>
               <select
+                id="business-category"
                 className="form-select"
                 value={form.category}
                 onChange={(e) => updateField('category', e.target.value)}
@@ -226,8 +232,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
             </div>
 
             <div className="form-field form-span-2">
-              <label className="form-label">3. Business Description</label>
+              <label className="form-label" htmlFor="business-description">
+                3. Business Description
+              </label>
               <textarea
+                id="business-description"
                 className="form-textarea"
                 style={{ minHeight: 74 }}
                 placeholder="Short description of the business (helps organize in dashboard)"
@@ -237,7 +246,9 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
             </div>
 
             <div className="form-field form-span-2">
-              <label className="form-label">4. Business Logo Upload</label>
+              <label className="form-label" htmlFor="business-logo-file">
+                4. Business Logo Upload
+              </label>
               <div
                 style={{
                   display: 'flex',
@@ -267,6 +278,7 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
                   <Upload size={15} />
                   <span>{logoPreview ? 'Change Logo' : 'Upload PNG/JPG/WEBP'}</span>
                   <input
+                    id="business-logo-file"
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
                     onChange={handleFileChange}
@@ -286,6 +298,7 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
                 <input
                   type="url"
                   className="form-input"
+                  aria-label="Logo image URL"
                   style={{ flex: '1 1 200px' }}
                   placeholder="Or paste logo image URL (optional)"
                   value={form.logoUrl}
@@ -300,8 +313,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
             </div>
 
             <div className="form-field form-span-2">
-              <label className="form-label">5. Business Address (optional)</label>
+              <label className="form-label" htmlFor="business-address">
+                5. Business Address (optional)
+              </label>
               <input
+                id="business-address"
                 type="text"
                 className="form-input"
                 placeholder="e.g. Ring Road, Rajkot, Gujarat"
@@ -311,8 +327,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
             </div>
 
             <div className="form-field form-span-2">
-              <label className="form-label">6. Google Review URL *</label>
+              <label className="form-label" htmlFor="business-google-review-url">
+                6. Google Review URL *
+              </label>
               <input
+                id="business-google-review-url"
                 type="url"
                 className="form-input"
                 placeholder="https://g.page/r/..."
@@ -324,8 +343,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
 
             {/* WhatsApp Management */}
             <div className="form-field">
-              <label className="form-label">7. WhatsApp Number</label>
+              <label className="form-label" htmlFor="business-whatsapp-number">
+                7. WhatsApp Number
+              </label>
               <input
+                id="business-whatsapp-number"
                 type="text"
                 className="form-input"
                 placeholder="e.g. +91 98765 43210"
@@ -335,8 +357,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
             </div>
 
             <div className="form-field">
-              <label className="form-label">8. WhatsApp URL (auto-built from number if empty)</label>
+              <label className="form-label" htmlFor="business-whatsapp-url">
+                8. WhatsApp URL (auto-built from number if empty)
+              </label>
               <input
+                id="business-whatsapp-url"
                 type="url"
                 className="form-input"
                 placeholder="https://wa.me/919876543210"
@@ -363,6 +388,7 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
                 <label className="switch">
                   <input
                     type="checkbox"
+                    aria-label="Show WhatsApp button"
                     checked={form.whatsappEnabled}
                     onChange={(e) => updateField('whatsappEnabled', e.target.checked)}
                   />
@@ -373,8 +399,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
 
             {/* Instagram Management */}
             <div className="form-field">
-              <label className="form-label">9. Instagram Username</label>
+              <label className="form-label" htmlFor="business-instagram-username">
+                9. Instagram Username
+              </label>
               <input
+                id="business-instagram-username"
                 type="text"
                 className="form-input"
                 placeholder="e.g. gj3kathiyawadi"
@@ -384,8 +413,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
             </div>
 
             <div className="form-field">
-              <label className="form-label">10. Instagram Profile URL (auto-built if empty)</label>
+              <label className="form-label" htmlFor="business-instagram-url">
+                10. Instagram Profile URL (auto-built if empty)
+              </label>
               <input
+                id="business-instagram-url"
                 type="url"
                 className="form-input"
                 placeholder="https://instagram.com/gj3kathiyawadi"
@@ -412,6 +444,7 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
                 <label className="switch">
                   <input
                     type="checkbox"
+                    aria-label="Show Instagram button"
                     checked={form.instagramEnabled}
                     onChange={(e) => updateField('instagramEnabled', e.target.checked)}
                   />
@@ -421,8 +454,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
             </div>
 
             <div className="form-field">
-              <label className="form-label">11. Preferred Review Language</label>
+              <label className="form-label" htmlFor="business-preferred-language">
+                11. Preferred Review Language
+              </label>
               <select
+                id="business-preferred-language"
                 className="form-select"
                 value={form.preferredLanguage}
                 onChange={(e) => updateField('preferredLanguage', e.target.value)}
@@ -436,9 +472,12 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
             </div>
 
             <div className="form-field">
-              <label className="form-label">13. Custom Theme Color</label>
+              <label className="form-label" htmlFor="business-theme-color">
+                13. Custom Theme Color
+              </label>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <input
+                  id="business-theme-color"
                   type="color"
                   value={form.themeColor}
                   onChange={(e) => updateField('themeColor', e.target.value)}
@@ -455,6 +494,7 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
                 <input
                   type="text"
                   className="form-input"
+                  aria-label="Theme color hex value"
                   value={form.themeColor}
                   onChange={(e) => updateField('themeColor', e.target.value)}
                   placeholder="#C6A76A"
@@ -463,8 +503,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
             </div>
 
             <div className="form-field form-span-2">
-              <label className="form-label">12. Welcome Message</label>
+              <label className="form-label" htmlFor="business-welcome-message">
+                12. Welcome Message
+              </label>
               <input
+                id="business-welcome-message"
                 type="text"
                 className="form-input"
                 placeholder="We value your feedback! Share your honest experience with us."
@@ -475,8 +518,11 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
 
             {isEditing && (
               <div className="form-field form-span-2">
-                <label className="form-label">Public URL Slug (optional edit)</label>
+                <label className="form-label" htmlFor="business-custom-slug">
+                  Public URL Slug (optional edit)
+                </label>
                 <input
+                  id="business-custom-slug"
                   type="text"
                   className="form-input"
                   value={form.customSlug}
@@ -498,6 +544,7 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
               <label className="switch">
                 <input
                   type="checkbox"
+                  aria-label="Business active"
                   checked={form.isActive}
                   onChange={(e) => updateField('isActive', e.target.checked)}
                 />

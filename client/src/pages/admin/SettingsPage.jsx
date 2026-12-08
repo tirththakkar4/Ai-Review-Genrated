@@ -58,13 +58,24 @@ export default function SettingsPage() {
             style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
           >
             <div className="form-field">
-              <label className="form-label">Admin Username</label>
-              <input type="text" className="form-input" value={admin?.username || 'admin'} disabled />
+              <label className="form-label" htmlFor="settings-admin-username">
+                Admin Username
+              </label>
+              <input
+                id="settings-admin-username"
+                type="text"
+                className="form-input"
+                value={admin?.username || 'admin'}
+                disabled
+              />
             </div>
 
             <div className="form-field">
-              <label className="form-label">Current Password</label>
+              <label className="form-label" htmlFor="current-password">
+                Current Password
+              </label>
               <input
+                id="current-password"
                 type="password"
                 className="form-input"
                 value={currentPassword}
@@ -74,8 +85,11 @@ export default function SettingsPage() {
             </div>
 
             <div className="form-field">
-              <label className="form-label">New Password (min 6 characters)</label>
+              <label className="form-label" htmlFor="new-password">
+                New Password (min 6 characters)
+              </label>
               <input
+                id="new-password"
                 type="password"
                 className="form-input"
                 value={newPassword}
@@ -85,8 +99,11 @@ export default function SettingsPage() {
             </div>
 
             <div className="form-field">
-              <label className="form-label">Confirm New Password</label>
+              <label className="form-label" htmlFor="confirm-password">
+                Confirm New Password
+              </label>
               <input
+                id="confirm-password"
                 type="password"
                 className="form-input"
                 value={confirmPassword}

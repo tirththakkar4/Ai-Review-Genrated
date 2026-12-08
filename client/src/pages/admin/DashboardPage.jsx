@@ -182,6 +182,7 @@ export default function DashboardPage() {
                   <input
                     type="text"
                     className="form-input"
+                    aria-label="Search businesses by name, slug, or ID"
                     placeholder="Search businesses by name, slug, or ID..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -189,6 +190,7 @@ export default function DashboardPage() {
                 </div>
                 <select
                   className="form-select"
+                  aria-label="Filter businesses by category"
                   style={{ width: 'auto', minWidth: 165 }}
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}

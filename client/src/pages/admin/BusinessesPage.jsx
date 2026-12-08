@@ -119,6 +119,7 @@ export default function BusinessesPage() {
             <input
               type="text"
               className="form-input"
+              aria-label="Search businesses by name, slug, ID, or address"
               placeholder="Search by business name, slug, ID, or address..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -127,6 +128,7 @@ export default function BusinessesPage() {
 
           <select
             className="form-select"
+            aria-label="Filter businesses by category"
             style={{ width: 'auto', minWidth: 165 }}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
@@ -141,6 +143,7 @@ export default function BusinessesPage() {
 
           <select
             className="form-select"
+            aria-label="Filter businesses by status"
             style={{ width: 'auto', minWidth: 140 }}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -268,6 +271,7 @@ export default function BusinessesPage() {
                       <label className="switch" title="Activate / Deactivate">
                         <input
                           type="checkbox"
+                          aria-label={`Activate ${biz.businessName}`}
                           checked={biz.isActive}
                           onChange={() => handleToggleStatus(biz)}
                         />
