@@ -1,0 +1,215 @@
+const Business = require('../models/Business');
+const Analytics = require('../models/Analytics');
+const ReviewGeneration = require('../models/ReviewGeneration');
+const { generateReviewWithAI } = require('../utils/aiService');
+const { cleanText, isValidHttpUrl } = require('../utils/validators');
+
+const ALLOWED_PUBLIC_EVENTS = new Set([
+  'page_visit',
+  'qr_visit',
+  'copy_click',
+  'google_redirect_click',
+  'whatsapp_click',
+  'instagram_click',
+]);
+
+async function getPublicBusiness(req, res, next) {
+  try {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const business = await Business.findOne({ slug }).lean();
+
+    if (!business) {
+      return res.status(404).json({
+        success: false,
+        code: 'BUSINESS_NOT_FOUND',
+        message: 'We could not find a review page for this business.',
+      });
+    }
+
+    if (!business.isActive) {
+      return res.json({
+        success: true,
+        isActive: false,
+        business: {
+          businessName: business.businessName,
+          category: business.category,
+          logo: business.logo,
+          themeColor: business.themeColor,
+        },
+      });
+    }
+
+    const whatsappActive = Boolean(
+      business.whatsappEnabled && business.whatsappUrl && isValidHttpUrl(business.whatsappUrl)
+    );
+    const instagramActive = Boolean(
+      business.instagramEnabled && business.instagramUrl && isValidHttpUrl(business.instagramUrl)
+    );
+
+    return res.json({
+      success: true,
+      isActive: true,
+      business: {
+        businessId: business.businessId,
+        businessName: business.businessName,
+        slug: business.slug,
+        category: business.category,
+        description: business.description,
+        logo: business.logo,
+        address: business.address,
+        googleReviewUrl: business.googleReviewUrl,
+        preferredLanguage: business.preferredLanguage,
+        welcomeMessage: business.welcomeMessage,
+        themeColor: business.themeColor,
+        whatsapp: whatsappActive
+          ? { enabled: true, url: business.whatsappUrl }
+          : { enabled: false, url: '' },
+        instagram: instagramActive
+          ? {
+              enabled: true,
+              url: business.instagramUrl,
+              username: business.instagramUsername,
+            }
+          : { enabled: false, url: '', username: '' },
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function trackPublicEvent(req, res, next) {
+  try {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const { eventType, sessionId = '', metadata = {} } = req.body || {};
+
+    if (!ALLOWED_PUBLIC_EVENTS.has(eventType)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid analytics event type.',
+      });
+    }
+
+    const business = await Business.findOne({ slug }).select('_id businessId isActive');
+    if (!business) {
+      return res.status(404).json({ success: false, message: 'Business not found.' });
+    }
+
+    if (!business.isActive) {
+      return res.status(403).json({ success: false, message: 'Business page is inactive.' });
+    }
+
+    await Analytics.create({
+      businessId: business.businessId,
+      businessObjectId: business._id,
+      eventType,
+      sessionId: cleanText(sessionId, 120),
+      userAgent: cleanText(req.headers['user-agent'] || '', 300),
+      metadata: typeof metadata === 'object' && metadata !== null ? metadata : {},
+    });
+
+    return res.status(201).json({ success: true });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function generatePublicReview(req, res, next) {
+  try {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const business = await Business.findOne({ slug });
+
+    if (!business) {
+      return res.status(404).json({ success: false, message: 'Business not found.' });
+    }
+
+    if (!business.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: 'This business review page is currently inactive.',
+      });
+    }
+
+    const body = req.body || {};
+    const experienceInput = cleanText(body.experienceInput, 1000);
+    const likedMostInput = cleanText(body.likedMostInput, 600);
+    const additionalFeedback = cleanText(body.additionalFeedback, 600);
+
+    if (!experienceInput || experienceInput.length < 3) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please tell us a little about how your experience was.',
+      });
+    }
+
+    const allowedSentiments = ['Positive', 'Neutral', 'Constructive Feedback'];
+    const sentiment = allowedSentiments.includes(body.sentiment) ? body.sentiment : 'Positive';
+
+    const allowedLengths = ['short', 'medium', 'detailed'];
+    const length = allowedLengths.includes(body.length) ? body.length : 'medium';
+
+    const allowedLanguages = ['English', 'Hindi', 'Gujarati'];
+    const language = allowedLanguages.includes(body.language)
+      ? body.language
+      : business.preferredLanguage || 'English';
+
+    const sessionId = cleanText(body.sessionId, 120);
+    const variationSeed = cleanText(body.variationSeed, 40);
+
+    const aiResult = await generateReviewWithAI({
+      businessName: business.businessName,
+      category: business.category,
+      address: business.address,
+      experienceInput,
+      likedMostInput,
+      additionalFeedback,
+      sentiment,
+      length,
+      language,
+      variationSeed,
+    });
+
+    await Promise.all([
+      ReviewGeneration.create({
+        businessId: business.businessId,
+        businessObjectId: business._id,
+        experienceInput,
+        likedMostInput,
+        additionalFeedback,
+        sentiment,
+        length,
+        language,
+        generatedText: aiResult.text,
+        aiProvider: aiResult.provider,
+        modelUsed: aiResult.model,
+        sessionId,
+      }),
+      Analytics.create({
+        businessId: business.businessId,
+        businessObjectId: business._id,
+        eventType: 'review_generation',
+        sessionId,
+        userAgent: cleanText(req.headers['user-agent'] || '', 300),
+        metadata: { sentiment, length, language },
+      }),
+    ]);
+
+    return res.json({
+      success: true,
+      review: aiResult.text,
+      length,
+      language,
+      sentiment,
+      provider: aiResult.provider,
+      model: aiResult.model,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = {
+  getPublicBusiness,
+  trackPublicEvent,
+  generatePublicReview,
+};
