@@ -25,6 +25,34 @@ const LENGTHS = [
   { value: 'detailed', label: 'Detailed Review' },
 ];
 
+// ---- Saved progress (survives page refresh) ----
+const STORAGE_PREFIX = 'tt_review_state_v1:';
+const STATE_TTL_MS = 24 * 60 * 60 * 1000; // saved progress is kept for 24 hours
+
+function loadSavedState(slug) {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_PREFIX + slug);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object') return null;
+    if (!data.savedAt || Date.now() - data.savedAt > STATE_TTL_MS) {
+      window.localStorage.removeItem(STORAGE_PREFIX + slug);
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedState(slug, data) {
+  try {
+    window.localStorage.setItem(STORAGE_PREFIX + slug, JSON.stringify(data));
+  } catch {
+    // storage full or blocked (private mode) - page still works, just without saving
+  }
+}
+
 // Style for a length button that has already been used (greyed out)
 const USED_BTN_STYLE = {
   background: '#e7e5e0',
@@ -90,19 +118,46 @@ export default function ReviewPage() {
 
   // Lengths (short / medium / detailed) already generated once. Each can be used only one time.
   const [usedLengths, setUsedLengths] = useState([]);
+  // Length currently being generated (not saved until it succeeds)
+  const [pendingLength, setPendingLength] = useState(null);
+  // Slug whose saved progress has been restored (saving starts only after this)
+  const [hydratedSlug, setHydratedSlug] = useState(null);
 
   const trackedVisitRef = useRef('');
   // Synchronous guard so rapid / angry multi-clicks can never fire two requests
   const generatingRef = useRef(false);
+  // Time the saved progress was first created (so the 24h window does not keep extending)
+  const savedAtRef = useRef(Date.now());
 
   useEffect(() => {
     let mounted = true;
     setLoading(true);
     setPageState('loading');
     setBusiness(null);
-    setGeneratedReview('');
     setAiError('');
-    setUsedLengths([]);
+
+    // Restore saved progress for this business (if any)
+    const saved = loadSavedState(slug);
+    savedAtRef.current = saved?.savedAt || Date.now();
+
+    const savedUsed = Array.isArray(saved?.usedLengths)
+      ? saved.usedLengths.filter((v) => LENGTHS.some((l) => l.value === v))
+      : [];
+    const savedLength = LENGTHS.some((l) => l.value === saved?.length) ? saved.length : 'medium';
+    const firstFree = LENGTHS.find((l) => !savedUsed.includes(l.value));
+
+    setUsedLengths(savedUsed);
+    setPendingLength(null);
+    setGeneratedReview(typeof saved?.generatedReview === 'string' ? saved.generatedReview : '');
+    setExperienceInput(typeof saved?.experienceInput === 'string' ? saved.experienceInput : '');
+    setAdditionalFeedback(
+      typeof saved?.additionalFeedback === 'string' ? saved.additionalFeedback : ''
+    );
+    setSentiment(SENTIMENTS.includes(saved?.sentiment) ? saved.sentiment : 'Positive');
+    setLength(
+      savedUsed.includes(savedLength) && firstFree ? firstFree.value : savedLength
+    );
+    setHydratedSlug(slug);
 
     publicService
       .getBusinessBySlug(slug)
@@ -114,7 +169,11 @@ export default function ReviewPage() {
           return;
         }
         setBusiness(res.business);
-        setLanguage(res.business.preferredLanguage || 'English');
+        setLanguage(
+          REVIEW_LANGUAGES.includes(saved?.language)
+            ? saved.language
+            : res.business.preferredLanguage || 'English'
+        );
         setPageState('active');
 
         const source = searchParams.get('source');
@@ -149,6 +208,33 @@ export default function ReviewPage() {
     };
   }, [slug, searchParams]);
 
+  // Save progress so a page refresh does not erase anything
+  useEffect(() => {
+    if (hydratedSlug !== slug) return;
+    writeSavedState(slug, {
+      savedAt: savedAtRef.current,
+      experienceInput,
+      additionalFeedback,
+      sentiment,
+      length,
+      language,
+      generatedReview,
+      // a length still being generated is not saved until it succeeds
+      usedLengths: usedLengths.filter((v) => v !== pendingLength),
+    });
+  }, [
+    hydratedSlug,
+    slug,
+    experienceInput,
+    additionalFeedback,
+    sentiment,
+    length,
+    language,
+    generatedReview,
+    usedLengths,
+    pendingLength,
+  ]);
+
   const requestReviewGeneration = async (overrideLength = length) => {
     // Block double-clicks while a request is running
     if (generatingRef.current) return;
@@ -161,6 +247,7 @@ export default function ReviewPage() {
 
     generatingRef.current = true;
     setGenerating(true);
+    setPendingLength(overrideLength);
     setAiError('');
     setLength(overrideLength);
     // Lock this length immediately (greys the button right on click)
@@ -195,6 +282,7 @@ export default function ReviewPage() {
       toast.error(msg);
     } finally {
       generatingRef.current = false;
+      setPendingLength(null);
       setGenerating(false);
     }
   };
