@@ -1,5 +1,8 @@
 const env = require('../config/env');
 
+const groqApiKey = process.env.GROQ_API_KEY;
+const groqModel = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+
 const CATEGORY_CONTEXT = {
   Restaurant: 'Focus naturally on aspects relevant to a restaurant such as food quality, flavor, hospitality, cleanliness, and service when mentioned by the customer.',
   Hotel: 'Focus naturally on aspects relevant to a hotel such as room comfort, hospitality, cleanliness, facilities, and overall stay experience when mentioned by the customer.',
@@ -181,35 +184,107 @@ async function callOpenAI({ systemPrompt, userPrompt }) {
   };
 }
 
+async function callGroq({ systemPrompt, userPrompt }) {
+  if (!groqApiKey) {
+    throw new AiServiceError(
+      'Groq is not configured. Please add GROQ_API_KEY.',
+      503,
+      'AI_NOT_CONFIGURED'
+    );
+  }
+
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${groqApiKey}`,
+    },
+    body: JSON.stringify({
+      model: groqModel,
+      temperature: 0.75,
+      max_tokens: 450,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+    }),
+    signal: AbortSignal.timeout(25000),
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const errMsg = data?.error?.message || `Groq API error (${response.status})`;
+    throw new AiServiceError(errMsg, 502, 'AI_PROVIDER_ERROR');
+  }
+
+  const text = data?.choices?.[0]?.message?.content?.trim();
+
+  if (!text) {
+    throw new AiServiceError('AI provider returned an empty response. Please try again.', 502, 'AI_EMPTY_RESPONSE');
+  }
+
+  return {
+    text: text.replace(/^["“]|["”]$/g, '').trim(),
+    provider: 'groq',
+    model: groqModel,
+  };
+}
+
+const PROVIDERS = {
+  gemini: callGemini,
+  openai: callOpenAI,
+  groq: callGroq,
+};
+
 async function generateReviewWithAI(params) {
   const prompt = buildPrompt(params);
+  const primary = String(env.aiProvider || 'gemini').toLowerCase();
 
-  if (env.aiProvider === 'openai') {
-    return callOpenAI(prompt);
-  }
-  if (env.aiProvider === 'gemini') {
-    return callGemini(prompt);
+  if (!PROVIDERS[primary]) {
+    throw new AiServiceError(
+      `Unsupported AI_PROVIDER "${env.aiProvider}". Supported values: gemini, openai, groq.`,
+      500,
+      'AI_NOT_CONFIGURED'
+    );
   }
 
-  throw new AiServiceError(
-    `Unsupported AI_PROVIDER "${env.aiProvider}". Supported values: gemini, openai.`,
-    500,
-    'AI_NOT_CONFIGURED'
-  );
+  try {
+    return await PROVIDERS[primary](prompt);
+  } catch (err) {
+    // Primary failed (limit reached, 429, timeout, missing key) -> try Groq
+    if (primary !== 'groq' && groqApiKey) {
+      console.error(`${primary} failed (${err.message}). Switching to Groq...`);
+      try {
+        return await callGroq(prompt);
+      } catch (groqErr) {
+        console.error('Groq fallback also failed:', groqErr.message);
+        throw groqErr;
+      }
+    }
+    throw err;
+  }
 }
 
 function getAiConfigurationStatus() {
-  if (env.aiProvider === 'openai') {
-    return {
-      provider: 'openai',
-      model: env.openaiModel,
-      configured: Boolean(env.openaiApiKey),
-    };
-  }
+  const primary = String(env.aiProvider || 'gemini').toLowerCase();
+  const primaryConfigured =
+    primary === 'openai'
+      ? Boolean(env.openaiApiKey)
+      : primary === 'groq'
+      ? Boolean(groqApiKey)
+      : Boolean(env.geminiApiKey);
+
   return {
-    provider: 'gemini',
-    model: env.geminiModel,
-    configured: Boolean(env.geminiApiKey),
+    provider: primary,
+    model:
+      primary === 'openai'
+        ? env.openaiModel
+        : primary === 'groq'
+        ? groqModel
+        : env.geminiModel,
+    configured: primaryConfigured || Boolean(groqApiKey),
+    fallback: groqApiKey ? 'groq' : null,
   };
 }
 
