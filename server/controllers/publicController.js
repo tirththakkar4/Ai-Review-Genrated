@@ -131,16 +131,9 @@ async function generatePublicReview(req, res, next) {
     }
 
     const body = req.body || {};
+    // experienceInput is now OPTIONAL (can be an empty string)
     const experienceInput = cleanText(body.experienceInput, 1000);
-    const likedMostInput = cleanText(body.likedMostInput, 600);
     const additionalFeedback = cleanText(body.additionalFeedback, 600);
-
-    if (!experienceInput || experienceInput.length < 3) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please tell us a little about how your experience was.',
-      });
-    }
 
     const allowedSentiments = ['Positive', 'Neutral', 'Constructive Feedback'];
     const sentiment = allowedSentiments.includes(body.sentiment) ? body.sentiment : 'Positive';
@@ -162,7 +155,6 @@ async function generatePublicReview(req, res, next) {
       category: business.category,
       address: business.address,
       experienceInput,
-      likedMostInput,
       additionalFeedback,
       sentiment,
       length,
@@ -178,7 +170,6 @@ async function generatePublicReview(req, res, next) {
         businessId: business.businessId,
         businessObjectId: business._id,
         experienceInput,
-        likedMostInput,
         additionalFeedback,
         sentiment,
         length: storedLength,
