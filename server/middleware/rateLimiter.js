@@ -22,19 +22,35 @@ const loginLimiter = rateLimit({
   },
 });
 
-const aiGenerationLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
-  max: 40,
+// Stops rapid repeated clicking (for example 20 clicks in a few seconds).
+// A normal customer never reaches this.
+const aiBurstLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 6,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     success: false,
-    message: 'Too many review generation requests. Please wait a moment before trying again.',
+    message: 'Your review is being prepared. Please wait a minute and try again.',
+  },
+});
+
+// Longer window to protect the free AI quota.
+// Several customers can share one wifi IP, so this is kept generous.
+const aiGenerationLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'We are a little busy right now. Please wait a minute and try again.',
   },
 });
 
 module.exports = {
   apiLimiter,
   loginLimiter,
+  aiBurstLimiter,
   aiGenerationLimiter,
 };
