@@ -117,3 +117,14 @@ NODE_ENV=production npm --prefix server start
 ```
 
 Express automatically serves `client/dist` when `NODE_ENV=production`.
+
+### Deploying on Render
+
+Create a Web Service with the repository root as the root directory. Use these commands:
+
+```text
+Build Command: npm install && npm run build
+Start Command: npm start
+```
+
+The root `postinstall` script installs the server and client dependencies, and the root `build` script builds the client. Configure `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, and `PUBLIC_APP_URL` in the Render environment settings. Set the client and public URLs to the deployed service URL.
