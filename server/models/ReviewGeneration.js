@@ -13,12 +13,14 @@ const reviewGenerationSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    // Optional now: customers may leave this empty
     experienceInput: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
       maxlength: 1000,
     },
+    // No longer collected from the form. Kept only so old saved records stay valid.
     likedMostInput: {
       type: String,
       trim: true,
