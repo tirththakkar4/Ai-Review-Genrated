@@ -226,12 +226,12 @@ export default function ReviewPage() {
         }
         setBusiness(res.business);
 
-        // Apply business-specific theme color if available
+        // Apply business-specific theme colors if available
         if (res.business.themeColor) {
-          const bColor = res.business.themeColor;
-          document.documentElement.style.setProperty('--gold', bColor);
-          document.documentElement.style.setProperty('--border-gold', hexToRgba(bColor, 0.35));
-          // We don't have a secondary color for business yet, so we keep the site one or derive it
+          const primaryColor = res.business.themeColor;
+          const borderColor = res.business.themeBorderColor || primaryColor;
+          document.documentElement.style.setProperty('--gold', primaryColor);
+          document.documentElement.style.setProperty('--border-gold', borderColor);
         }
 
         const restoredLang = REVIEW_LANGUAGES.includes(saved?.language)

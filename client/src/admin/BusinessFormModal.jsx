@@ -25,6 +25,7 @@ const DEFAULT_FORM = {
   preferredLanguage: 'English',
   welcomeMessage: 'We value your feedback! Share your honest experience with us.',
   themeColor: '#C6A76A',
+  themeBorderColor: '#C6A76A',
   isActive: true,
   logoUrl: '',
   customSlug: '',
@@ -59,6 +60,7 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
           business.welcomeMessage ||
           'We value your feedback! Share your honest experience with us.',
         themeColor: business.themeColor || '#C6A76A',
+        themeBorderColor: business.themeBorderColor || '#C6A76A',
         isActive: business.isActive ?? true,
         logoUrl: business.logo && business.logo.startsWith('http') ? business.logo : '',
         customSlug: business.slug || '',
@@ -143,6 +145,7 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
       fd.append('preferredLanguage', form.preferredLanguage);
       fd.append('welcomeMessage', form.welcomeMessage.trim());
       fd.append('themeColor', form.themeColor);
+      fd.append('themeBorderColor', form.themeBorderColor);
       fd.append('isActive', String(form.isActive));
 
       if (isEditing && form.customSlug.trim()) {
@@ -474,7 +477,7 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
 
             <div className="form-field">
               <label className="form-label" htmlFor="business-theme-color">
-                13. Custom Theme Color
+                13. Custom Theme Color (Primary)
               </label>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <input
@@ -498,6 +501,37 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
                   aria-label="Theme color hex value"
                   value={form.themeColor}
                   onChange={(e) => updateField('themeColor', e.target.value)}
+                  placeholder="#C6A76A"
+                />
+              </div>
+            </div>
+
+            <div className="form-field">
+              <label className="form-label" htmlFor="business-theme-border-color">
+                14. Custom Border Color
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <input
+                  id="business-theme-border-color"
+                  type="color"
+                  value={form.themeBorderColor}
+                  onChange={(e) => updateField('themeBorderColor', e.target.value)}
+                  style={{
+                    width: 48,
+                    height: 44,
+                    padding: 3,
+                    borderRadius: 10,
+                    border: '1px solid var(--border-dark)',
+                    background: 'var(--obsidian)',
+                    cursor: 'pointer',
+                  }}
+                />
+                <input
+                  type="text"
+                  className="form-input"
+                  aria-label="Border color hex value"
+                  value={form.themeBorderColor}
+                  onChange={(e) => updateField('themeBorderColor', e.target.value)}
                   placeholder="#C6A76A"
                 />
               </div>

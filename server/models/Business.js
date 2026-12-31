@@ -108,6 +108,11 @@ const businessSchema = new mongoose.Schema(
       trim: true,
       default: '#C6A76A',
     },
+    themeBorderColor: {
+      type: String,
+      trim: true,
+      default: '#C6A76A',
+    },
     isActive: {
       type: Boolean,
       default: true,
