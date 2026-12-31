@@ -64,6 +64,17 @@ const reviewGenerationSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    // Additive admin flag: hide an archive record from public-facing lists
+    // without deleting it. Old records default to false.
+    archived: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    writingStyle: {
+      type: String,
+      default: '',
+    },
   },
   {
     timestamps: true,

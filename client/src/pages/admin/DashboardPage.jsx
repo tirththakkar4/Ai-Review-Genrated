@@ -11,7 +11,7 @@ import {
   Search,
   Edit3,
   BarChart2,
-  Trash2,
+  Archive,
   Activity,
 } from 'lucide-react';
 import AdminLayout from '../../admin/AdminLayout';
@@ -19,7 +19,6 @@ import BusinessFormModal from '../../admin/BusinessFormModal';
 import QrModal from '../../admin/QrModal';
 import BusinessAnalyticsModal from '../../admin/BusinessAnalyticsModal';
 import TrendChart from '../../admin/TrendChart';
-import ConfirmModal from '../../components/ConfirmModal';
 import LogoAvatar from '../../components/LogoAvatar';
 import { useToast } from '../../components/ToastContext';
 import { analyticsService } from '../../services/analyticsService';
@@ -39,8 +38,7 @@ export default function DashboardPage() {
   const [editingBusiness, setEditingBusiness] = useState(null);
   const [qrBusiness, setQrBusiness] = useState(null);
   const [analyticsBusiness, setAnalyticsBusiness] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [deleting, setDeleting] = useState(false);
+  const [archiving, setArchiving] = useState(null);
 
   const toast = useToast();
 
@@ -88,18 +86,16 @@ export default function DashboardPage() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
+  const handleArchive = async (biz) => {
+    setArchiving(biz._id);
     try {
-      await businessService.remove(deleteTarget._id);
-      toast.success(`${deleteTarget.businessName} deleted.`);
-      setDeleteTarget(null);
+      const res = await businessService.toggleArchive(biz._id, !biz.archived);
+      toast.success(res.message || 'Business archive status updated.');
       loadData();
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     } finally {
-      setDeleting(false);
+      setArchiving(null);
     }
   };
 
@@ -265,15 +261,20 @@ export default function DashboardPage() {
                             <span className="badge badge-category">{biz.category}</span>
                           </td>
                           <td>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleStatus(biz)}
-                              className={`badge ${biz.isActive ? 'badge-active' : 'badge-inactive'}`}
-                              style={{ cursor: 'pointer' }}
-                              title="Click to toggle status"
-                            >
-                              {biz.isActive ? 'Active' : 'Inactive'}
-                            </button>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleStatus(biz)}
+                                className={`badge ${biz.isActive ? 'badge-active' : 'badge-inactive'}`}
+                                style={{ cursor: 'pointer' }}
+                                title="Click to toggle status"
+                              >
+                                {biz.isActive ? 'Active' : 'Inactive'}
+                              </button>
+                              {biz.archived && (
+                                <span className="badge badge-archived">Archived</span>
+                              )}
+                            </div>
                           </td>
                           <td
                             style={{ fontSize: 13, color: 'var(--warm-grey)', whiteSpace: 'nowrap' }}
@@ -330,10 +331,11 @@ export default function DashboardPage() {
                               <button
                                 type="button"
                                 className="icon-btn"
-                                title="Delete business"
-                                onClick={() => setDeleteTarget(biz)}
+                                title={biz.archived ? 'Unarchive business' : 'Archive business'}
+                                disabled={archiving === biz._id}
+                                onClick={() => handleArchive(biz)}
                               >
-                                <Trash2 size={14} color="#f87171" />
+                                <Archive size={14} />
                               </button>
                             </div>
                           </td>
@@ -407,16 +409,6 @@ export default function DashboardPage() {
         open={Boolean(analyticsBusiness)}
         business={analyticsBusiness}
         onClose={() => setAnalyticsBusiness(null)}
-      />
-
-      <ConfirmModal
-        open={Boolean(deleteTarget)}
-        title="Delete Business"
-        message={`Are you sure you want to permanently delete "${deleteTarget?.businessName}" and all of its analytics and review history?`}
-        confirmLabel="Delete Business"
-        loading={deleting}
-        onConfirm={handleDelete}
-        onCancel={() => setDeleteTarget(null)}
       />
     </AdminLayout>
   );

@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Building2,
+  ScrollText,
   BarChart3,
   Settings,
   LogOut,
@@ -33,6 +34,7 @@ export default function AdminLayout({ title, subtitle, actions, children }) {
   const navItems = [
     { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
     { to: '/admin/businesses', label: 'Businesses', icon: Building2 },
+    { to: '/admin/reviews', label: 'Reviews', icon: ScrollText },
     { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
     { to: '/admin/settings', label: 'Security & AI', icon: Settings },
   ];
@@ -87,7 +89,7 @@ export default function AdminLayout({ title, subtitle, actions, children }) {
                 borderRadius: 10,
                 background: 'var(--charcoal)',
                 border: `1px solid ${
-                  aiStatus.configured ? 'rgba(198, 167, 106, 0.28)' : 'var(--border-dark)'
+                  aiStatus.configured ? 'var(--border-gold)' : 'var(--border-dark)'
                 }`,
                 fontSize: 12,
                 display: 'flex',
@@ -96,7 +98,7 @@ export default function AdminLayout({ title, subtitle, actions, children }) {
                 color: aiStatus.configured ? 'var(--gold-soft)' : 'var(--warm-grey)',
               }}
             >
-              <Sparkles size={15} color={aiStatus.configured ? '#C6A76A' : '#A7A39A'} />
+              <Sparkles size={15} color={aiStatus.configured ? 'var(--gold)' : 'var(--warm-grey)'} />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>AI: {aiStatus.provider?.toUpperCase()}</div>
                 <div style={{ opacity: 0.8, fontSize: 11 }}>

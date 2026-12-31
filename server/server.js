@@ -16,6 +16,8 @@ const authRoutes = require('./routes/authRoutes');
 const businessRoutes = require('./routes/businessRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const publicRoutes = require('./routes/publicRoutes');
+const settingsRoutes = require('./routes/settingsRoutes');
+const reviewsRoutes = require('./routes/reviewsRoutes');
 
 const app = express();
 
@@ -68,6 +70,8 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/businesses', businessRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/settings', settingsRoutes);
+app.use('/api/reviews', reviewsRoutes);
 app.use('/api/public', publicRoutes);
 
 const clientDistPath = path.join(__dirname, '..', 'client', 'dist');

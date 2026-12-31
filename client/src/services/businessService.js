@@ -39,6 +39,14 @@ export const businessService = {
     const { data } = await api.patch(`/api/businesses/${id}/status`, { isActive });
     return data;
   },
+  // Non-destructive archive: hides the business from the default list without
+  // deleting the record, its ID, URL, QR data or counters.
+  async toggleArchive(id, archived) {
+    const { data } = await api.patch(`/api/businesses/${id}/archive`, { archived });
+    return data;
+  },
+  // DELETE now archives (preserves the record and all data) instead of
+  // destroying it. Kept for backwards compatibility with existing UI calls.
   async remove(id) {
     const { data } = await api.delete(`/api/businesses/${id}`);
     return data;

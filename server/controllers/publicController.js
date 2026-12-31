@@ -1,7 +1,7 @@
 const Business = require('../models/Business');
 const Analytics = require('../models/Analytics');
 const ReviewGeneration = require('../models/ReviewGeneration');
-const { generateReviewWithAI } = require('../utils/aiService');
+const { generateReviewWithAI, hasEnoughDetails } = require('../utils/aiService');
 const { cleanText, isValidHttpUrl } = require('../utils/validators');
 
 const ALLOWED_PUBLIC_EVENTS = new Set([
@@ -150,6 +150,12 @@ async function generatePublicReview(req, res, next) {
     const sessionId = cleanText(body.sessionId, 120);
     const variationSeed = cleanText(body.variationSeed, 40);
 
+    // Regenerate asks the engine to avoid the style used last time so the new
+    // draft is genuinely different. Multiple distinct drafts can be requested
+    // in a single call (server-side only; no keys or prompts are exposed).
+    const avoidStyleId = cleanText(body.avoidStyleId, 60);
+    const draftCount = Math.min(3, Math.max(1, Number(body.draftCount) || 1));
+
     const aiResult = await generateReviewWithAI({
       businessName: business.businessName,
       category: business.category,
@@ -160,10 +166,18 @@ async function generatePublicReview(req, res, next) {
       length,
       language,
       variationSeed,
+      avoidStyleId,
+      draftCount,
     });
 
     // The database only stores one length per record, so 'all' is saved as 'medium'
     const storedLength = length === 'all' ? 'medium' : length;
+
+    // Authenticity rule: when the customer gave almost no details we still
+    // produce a grounded, general review (the AI is instructed never to
+    // invent specifics), but we surface a flag so the UI can gently ask the
+    // customer for a bit more detail instead of presenting a thin draft.
+    const needsMoreDetails = !hasEnoughDetails(experienceInput, additionalFeedback);
 
     await Promise.all([
       ReviewGeneration.create({
@@ -178,6 +192,7 @@ async function generatePublicReview(req, res, next) {
         aiProvider: aiResult.provider,
         modelUsed: aiResult.model,
         sessionId,
+        writingStyle: aiResult.writingStyle || '',
       }),
       Analytics.create({
         businessId: business.businessId,
@@ -185,7 +200,13 @@ async function generatePublicReview(req, res, next) {
         eventType: 'review_generation',
         sessionId,
         userAgent: cleanText(req.headers['user-agent'] || '', 300),
-        metadata: { sentiment, length: storedLength, language },
+        metadata: {
+          sentiment,
+          length: storedLength,
+          language,
+          ...(aiResult.writingStyle ? { writingStyle: aiResult.writingStyle } : {}),
+          ...(aiResult.drafts ? { draftCount: aiResult.drafts.length } : {}),
+        },
       }),
     ]);
 
@@ -193,6 +214,9 @@ async function generatePublicReview(req, res, next) {
       success: true,
       review: aiResult.text,
       ...(aiResult.reviews ? { reviews: aiResult.reviews } : {}),
+      ...(aiResult.drafts ? { drafts: aiResult.drafts } : {}),
+      writingStyle: aiResult.writingStyle || '',
+      needsMoreDetails,
       length: storedLength,
       language,
       sentiment,

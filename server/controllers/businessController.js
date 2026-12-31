@@ -117,7 +117,7 @@ async function getMetricsMapForBusinesses(businessObjectIds) {
 
 async function listBusinesses(req, res, next) {
   try {
-    const { search = '', category = '', status = '' } = req.query;
+    const { search = '', category = '', status = '', showArchived = '' } = req.query;
     const filter = {};
 
     if (search.trim()) {
@@ -139,6 +139,21 @@ async function listBusinesses(req, res, next) {
       filter.isActive = true;
     } else if (status === 'inactive') {
       filter.isActive = false;
+    }
+
+    // Archived records are hidden from the default list but never deleted.
+    // Records created before the flag existed have no `archived` field, so
+    // treat a missing field as "not archived" to keep them visible.
+    if (String(showArchived).toLowerCase() !== 'true') {
+      const archivedFilter = {
+        $or: [{ archived: false }, { archived: { $exists: false } }],
+      };
+      filter.$and = filter.$and || [];
+      if (filter.$or) {
+        filter.$and.push({ $or: filter.$or });
+        delete filter.$or;
+      }
+      filter.$and.push(archivedFilter);
     }
 
     const businesses = await Business.find(filter).sort({ createdAt: -1 });
@@ -442,6 +457,34 @@ async function toggleBusinessStatus(req, res, next) {
   }
 }
 
+async function toggleBusinessArchived(req, res, next) {
+  try {
+    const business = await Business.findById(req.params.id);
+    if (!business) {
+      return res.status(404).json({ success: false, message: 'Business not found.' });
+    }
+
+    // Non-destructive: archiving only hides the record from the default admin
+    // list. The record, its ID, URL, QR and all counters are preserved.
+    business.archived =
+      typeof req.body?.archived === 'boolean' ? req.body.archived : !business.archived;
+    await business.save();
+
+    return res.json({
+      success: true,
+      message: `Business ${business.archived ? 'archived' : 'restored'}. It is ${
+        business.archived ? 'hidden from' : 'visible in'
+      } the default list — the record and all its data are preserved.`,
+      business: serializeBusiness(business),
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// Data-preservation rule: businesses are never permanently deleted. This
+// endpoint now archives the record instead — the document, its MongoDB ID,
+// its public URL, QR data and all analytics/review counters are kept intact.
 async function deleteBusiness(req, res, next) {
   try {
     const business = await Business.findById(req.params.id);
@@ -449,17 +492,14 @@ async function deleteBusiness(req, res, next) {
       return res.status(404).json({ success: false, message: 'Business not found.' });
     }
 
-    removeUploadedLogoIfLocal(business.logo);
-
-    await Promise.all([
-      Analytics.deleteMany({ businessObjectId: business._id }),
-      ReviewGeneration.deleteMany({ businessObjectId: business._id }),
-      Business.deleteOne({ _id: business._id }),
-    ]);
+    business.archived = true;
+    await business.save();
 
     return res.json({
       success: true,
-      message: 'Business and associated records deleted successfully.',
+      message:
+        'This business has been archived, not deleted. Its record, URL, QR code and all counters are preserved. You can restore it anytime from the archived view.',
+      business: serializeBusiness(business),
     });
   } catch (err) {
     return next(err);
@@ -535,6 +575,7 @@ module.exports = {
   createBusiness,
   updateBusiness,
   toggleBusinessStatus,
+  toggleBusinessArchived,
   deleteBusiness,
   getBusinessQr,
   regenerateBusinessQr,

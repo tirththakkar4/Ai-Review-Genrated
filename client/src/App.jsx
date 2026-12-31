@@ -7,6 +7,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/admin/LoginPage';
 import DashboardPage from './pages/admin/DashboardPage';
 import BusinessesPage from './pages/admin/BusinessesPage';
+import ReviewsPage from './pages/admin/ReviewsPage';
 import AnalyticsPage from './pages/admin/AnalyticsPage';
 import SettingsPage from './pages/admin/SettingsPage';
 import ReviewPage from './pages/public/ReviewPage';
@@ -34,6 +35,14 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <BusinessesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/reviews"
+              element={
+                <ProtectedRoute>
+                  <ReviewsPage />
                 </ProtectedRoute>
               }
             />

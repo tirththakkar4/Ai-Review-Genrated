@@ -5,6 +5,7 @@ const {
   createBusiness,
   updateBusiness,
   toggleBusinessStatus,
+  toggleBusinessArchived,
   deleteBusiness,
   getBusinessQr,
   regenerateBusinessQr,
@@ -22,6 +23,7 @@ router.post('/', uploadLogo.single('logo'), createBusiness);
 router.get('/:id', getBusinessById);
 router.put('/:id', uploadLogo.single('logo'), updateBusiness);
 router.patch('/:id/status', toggleBusinessStatus);
+router.patch('/:id/archive', toggleBusinessArchived);
 router.delete('/:id', deleteBusiness);
 
 router.get('/:id/qr', getBusinessQr);

@@ -249,6 +249,14 @@ textarea {
   border: 1px solid rgba(248, 113, 113, 0.25);
 }
 
+.badge-archived {
+  background: rgba(198, 167, 106, 0.11);
+  color: var(--gold-soft);
+  border: 1px solid rgba(198, 167, 106, 0.28);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .badge-category {
   background: rgba(198, 167, 106, 0.11);
   color: var(--gold-soft);

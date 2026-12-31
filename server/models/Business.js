@@ -117,6 +117,14 @@ const businessSchema = new mongoose.Schema(
       type: Number,
       default: 1,
     },
+    // Additive admin flag: hide a business from the default admin list without
+    // ever deleting the record, its ID, URL, QR data or counters.
+    // Existing records default to false, so they remain fully visible.
+    archived: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: true,

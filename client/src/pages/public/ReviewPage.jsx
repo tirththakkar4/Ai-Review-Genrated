@@ -8,6 +8,8 @@ import {
   AlertCircle,
   Check,
   PauseCircle,
+  MessageSquare,
+  HelpCircle,
 } from 'lucide-react';
 import LogoAvatar from '../../components/LogoAvatar';
 import { useToast } from '../../components/ToastContext';
@@ -23,6 +25,7 @@ const LENGTHS = [
   { value: 'short', label: 'Short Review' },
   { value: 'medium', label: 'Medium Review' },
   { value: 'detailed', label: 'Detailed Review' },
+  { value: 'all', label: 'All Lengths' },
 ];
 
 // ---- Saved progress (survives page refresh) ----
@@ -112,9 +115,13 @@ export default function ReviewPage() {
   const [language, setLanguage] = useState('English');
 
   const [generatedReview, setGeneratedReview] = useState('');
+  const [drafts, setDrafts] = useState([]); // array of {style, text}
+  const [activeDraftIndex, setActiveDraftIndex] = useState(0);
   const [generating, setGenerating] = useState(false);
   const [aiError, setAiError] = useState('');
   const [copiedRecently, setCopiedRecently] = useState(false);
+  const [needsMoreDetails, setNeedsMoreDetails] = useState(false);
+  const [writingStyle, setWritingStyle] = useState('');
 
   // Lengths (short / medium / detailed) already generated once. Each can be used only one time.
   const [usedLengths, setUsedLengths] = useState([]);
@@ -254,6 +261,7 @@ export default function ReviewPage() {
     setUsedLengths((prev) => (prev.includes(overrideLength) ? prev : [...prev, overrideLength]));
 
     try {
+      const draftCount = overrideLength === 'all' ? 1 : 2; // when multi-draft, request 2 alternatives
       const res = await publicService.generateReview(slug, {
         experienceInput: experienceInput.trim(),
         additionalFeedback: additionalFeedback.trim(),
@@ -262,8 +270,21 @@ export default function ReviewPage() {
         language,
         sessionId: getOrCreateSessionId(),
         variationSeed: Date.now().toString(36),
+        draftCount,
       });
-      setGeneratedReview(res.review || '');
+
+      // Handle multi-draft response (new format)
+      if (res.drafts && res.drafts.length > 0) {
+        setDrafts(res.drafts);
+        setActiveDraftIndex(0);
+        setGeneratedReview(res.drafts[0].text);
+        setWritingStyle(res.writingStyle || '');
+      } else {
+        // Single draft or 'all' lengths
+        setGeneratedReview(res.review || '');
+        setDrafts([]);
+      }
+      setNeedsMoreDetails(res.needsMoreDetails || false);
       toast.success('Your review draft is ready!');
 
       // Move the dropdown to the next length that is still available
@@ -607,6 +628,42 @@ export default function ReviewPage() {
             </div>
           )}
 
+          {needsMoreDetails && generatedReview === '' && (
+            <div
+              style={{
+                padding: '16px 18px',
+                borderRadius: 12,
+                background: '#fffbf0',
+                border: '1px solid #f5e6a0',
+                color: '#8a7000',
+                fontSize: 13.5,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                <HelpCircle size={19} style={{ flexShrink: 0, marginTop: 1 }} />
+                <div>
+                  <strong style={{ fontSize: 14.5 }}>Add a few more details for a better review</strong>
+                  <p style={{ margin: '4px 0 0', lineHeight: 1.5 }}>
+                    The AI can write a much more natural, specific review when you share what actually happened during your visit.
+                    Even a sentence or two helps — what did you order, try, or experience?
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="public-btn-outline"
+                style={{ alignSelf: 'flex-start' }}
+                onClick={() => {}}
+              >
+                <MessageSquare size={14} />
+                <span>I&apos;ll add more details</span>
+              </button>
+            </div>
+          )}
+
           {generatedReview !== '' && (
             <div className="generated-box">
               <div
@@ -615,6 +672,7 @@ export default function ReviewPage() {
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 8,
+                  flexWrap: 'wrap',
                 }}
               >
                 <span
@@ -626,8 +684,38 @@ export default function ReviewPage() {
                     letterSpacing: '0.05em',
                   }}
                 >
-                  Editable Review Draft
+                  {drafts.length > 0 ? `Draft ${activeDraftIndex + 1} of ${drafts.length} — {drafts[activeDraftIndex]?.style || writingStyle}` : 'Editable Review Draft'}
                 </span>
+                {drafts.length > 1 && (
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <span style={{ fontSize: 11.5, color: '#6b675e' }}>Alternatives:</span>
+                    {drafts.map((d, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => {
+                          setActiveDraftIndex(i);
+                          setGeneratedReview(d.text);
+                          setWritingStyle(d.style);
+                        }}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: 16,
+                          border: '1px solid',
+                          background: i === activeDraftIndex ? 'var(--gold)' : 'transparent',
+                          color: i === activeDraftIndex ? '#101114' : 'var(--warm-grey)',
+                          borderColor: i === activeDraftIndex ? 'var(--gold)' : 'var(--border-dark)',
+                          fontSize: 11,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                        aria-pressed={i === activeDraftIndex}
+                      >
+                        {i + 1}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <span style={{ fontSize: 11.5, color: '#6b675e' }}>
                   Personalize before posting
                 </span>
@@ -645,6 +733,18 @@ export default function ReviewPage() {
                   {copiedRecently ? <Check size={13.5} color="#16a34a" /> : <Copy size={13.5} />}
                   <span>{copiedRecently ? 'Copied' : 'Copy Review'}</span>
                 </button>
+                {drafts.length > 1 && (
+                  <button
+                    type="button"
+                    className="public-btn-outline"
+                    onClick={() => requestReviewGeneration(length)}
+                    disabled={generating}
+                    style={{ background: 'transparent', borderColor: 'var(--gold)', color: 'var(--gold)' }}
+                  >
+                    <RefreshCw size={13.5} />
+                    <span>Regenerate Alternatives</span>
+                  </button>
+                )}
               </div>
 
               <div className="pill-group">

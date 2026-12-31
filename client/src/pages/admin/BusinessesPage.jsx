@@ -7,7 +7,7 @@ import {
   QrCode,
   BarChart2,
   Edit3,
-  Trash2,
+  Archive,
   MessageCircle,
   Instagram,
 } from 'lucide-react';
@@ -15,7 +15,6 @@ import AdminLayout from '../../admin/AdminLayout';
 import BusinessFormModal from '../../admin/BusinessFormModal';
 import QrModal from '../../admin/QrModal';
 import BusinessAnalyticsModal from '../../admin/BusinessAnalyticsModal';
-import ConfirmModal from '../../components/ConfirmModal';
 import LogoAvatar from '../../components/LogoAvatar';
 import { useToast } from '../../components/ToastContext';
 import { BUSINESS_CATEGORIES, businessService } from '../../services/businessService';
@@ -33,8 +32,8 @@ export default function BusinessesPage() {
   const [editingBusiness, setEditingBusiness] = useState(null);
   const [qrBusiness, setQrBusiness] = useState(null);
   const [analyticsBusiness, setAnalyticsBusiness] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [deleting, setDeleting] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const [archiving, setArchiving] = useState(false);
 
   const toast = useToast();
 
@@ -44,6 +43,7 @@ export default function BusinessesPage() {
         search: search.trim(),
         category,
         status: statusFilter,
+        ...(showArchived ? { showArchived: 'true' } : {}),
       });
       setBusinesses(data.businesses || []);
     } catch (err) {
@@ -51,7 +51,7 @@ export default function BusinessesPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, category, statusFilter, toast]);
+  }, [search, category, statusFilter, showArchived, toast]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -79,18 +79,16 @@ export default function BusinessesPage() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
+  const handleArchive = async (biz) => {
+    setArchiving(true);
     try {
-      await businessService.remove(deleteTarget._id);
-      toast.success(`${deleteTarget.businessName} deleted.`);
-      setDeleteTarget(null);
+      const res = await businessService.toggleArchive(biz._id, !biz.archived);
+      toast.success(res.message);
       loadBusinesses();
     } catch (err) {
       toast.error(getApiErrorMessage(err));
     } finally {
-      setDeleting(false);
+      setArchiving(false);
     }
   };
 
@@ -152,6 +150,27 @@ export default function BusinessesPage() {
             <option value="active">Active Only</option>
             <option value="inactive">Inactive Only</option>
           </select>
+
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: 12.5,
+              color: 'var(--warm-grey)',
+              cursor: 'pointer',
+              userSelect: 'none',
+            }}
+            title="Archived businesses are hidden by default but never deleted — toggling this reveals them"
+          >
+            <input
+              type="checkbox"
+              checked={showArchived}
+              onChange={(e) => setShowArchived(e.target.checked)}
+              style={{ accentColor: 'var(--gold)' }}
+            />
+            Show archived
+          </label>
         </div>
 
         {loading ? (
@@ -268,15 +287,30 @@ export default function BusinessesPage() {
                       </div>
                     </td>
                     <td>
-                      <label className="switch" title="Activate / Deactivate">
-                        <input
-                          type="checkbox"
-                          aria-label={`Activate ${biz.businessName}`}
-                          checked={biz.isActive}
-                          onChange={() => handleToggleStatus(biz)}
-                        />
-                        <span className="switch-slider" />
-                      </label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <label className="switch" title="Activate / Deactivate">
+                          <input
+                            type="checkbox"
+                            aria-label={`Activate ${biz.businessName}`}
+                            checked={biz.isActive}
+                            onChange={() => handleToggleStatus(biz)}
+                          />
+                          <span className="switch-slider" />
+                        </label>
+                        {biz.archived && (
+                          <span
+                            className="badge"
+                            style={{
+                              background: 'rgba(167, 163, 154, 0.1)',
+                              border: '1px solid var(--border-dark)',
+                              color: 'var(--warm-grey)',
+                              fontSize: 11,
+                            }}
+                          >
+                            Archived
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td style={{ fontSize: 12.5, color: 'var(--warm-grey)', whiteSpace: 'nowrap' }}>
                       <div>QR Scans: {biz.analytics?.qrScans || 0}</div>
@@ -334,10 +368,11 @@ export default function BusinessesPage() {
                         <button
                           type="button"
                           className="icon-btn"
-                          title="Delete business"
-                          onClick={() => setDeleteTarget(biz)}
+                          title={biz.archived ? 'Restore business (undo archive)' : 'Archive business (hide, never delete)'}
+                          onClick={() => handleArchive(biz)}
+                          disabled={archiving}
                         >
-                          <Trash2 size={14} color="#f87171" />
+                          <Archive size={14} color={biz.archived ? '#86efac' : 'var(--warm-grey)'} />
                         </button>
                       </div>
                     </td>
@@ -367,16 +402,6 @@ export default function BusinessesPage() {
         open={Boolean(analyticsBusiness)}
         business={analyticsBusiness}
         onClose={() => setAnalyticsBusiness(null)}
-      />
-
-      <ConfirmModal
-        open={Boolean(deleteTarget)}
-        title="Delete Business"
-        message={`Are you sure you want to delete "${deleteTarget?.businessName}"? This removes the business, its QR destination, and all associated analytics.`}
-        confirmLabel="Delete Business"
-        loading={deleting}
-        onConfirm={handleDelete}
-        onCancel={() => setDeleteTarget(null)}
       />
     </AdminLayout>
   );

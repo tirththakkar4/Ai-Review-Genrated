@@ -5,6 +5,11 @@ export const publicService = {
     const { data } = await api.get(`/api/public/businesses/${encodeURIComponent(slug)}`);
     return data;
   },
+  // Site theme (primary/secondary colors + optional image) for the public page.
+  async getSettings() {
+    const { data } = await api.get('/api/public/settings');
+    return data;
+  },
   async trackEvent(slug, payload) {
     const { data } = await api.post(`/api/public/businesses/${encodeURIComponent(slug)}/events`, payload);
     return data;
