@@ -21,7 +21,7 @@ import { copyToClipboard } from '../../utils/clipboard';
 import { isSafeHttpUrl } from '../../utils/url';
 import { getOrCreateSessionId } from '../../utils/formatters';
 
-const SENTIMENTS = ['Auto', 'Positive', 'Neutral', 'Constructive Feedback'];
+const SENTIMENTS = ['Positive', 'Neutral', 'Constructive Feedback'];
 const LENGTHS = [
   { value: 'short', label: 'Short Review' },
   { value: 'medium', label: 'Medium Review' },
@@ -586,7 +586,13 @@ export default function ReviewPage() {
                   key={item}
                   type="button"
                   className={`pill-btn ${sentiment === item ? 'active' : ''}`}
-                  onClick={() => setSentiment(item)}
+                  onClick={() => {
+    if (sentiment === item) {
+      setSentiment('Auto');
+    } else {
+      setSentiment(item);
+    }
+  } }
                 >
                   {item}
                 </button>
@@ -597,7 +603,7 @@ export default function ReviewPage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
               gap: 12,
             }}
           >
