@@ -115,7 +115,7 @@ export default function ReviewPage() {
   const [additionalFeedback, setAdditionalFeedback] = useState('');
   const [sentiment, setSentiment] = useState('Auto');
   const [length, setLength] = useState('medium');
-  const [language, setLanguage] = useState('auto');
+  const [language, setLanguage] = useState('English');
 
   const [generatedReview, setGeneratedReview] = useState('');
   const [drafts, setDrafts] = useState([]); // array of {style, text}
@@ -241,7 +241,7 @@ export default function ReviewPage() {
 
         const restoredLang = REVIEW_LANGUAGES.includes(saved?.language)
           ? saved.language
-          : 'auto'; // Always default to auto for fresh visits
+          : 'English'; // Always default to English for fresh visits
         setLanguage(restoredLang);
         setPageState('active');
 
