@@ -45,7 +45,7 @@ const reviewGenerationSchema = new mongoose.Schema(
     },
     language: {
       type: String,
-      enum: ['English', 'Hindi', 'Gujarati'],
+      enum: ['English', 'Hinglish', 'Gujlish', 'Hindi', 'Gujarati', 'auto'],
       default: 'English',
     },
     generatedText: {

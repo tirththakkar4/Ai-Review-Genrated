@@ -15,7 +15,7 @@ import {
 import LogoAvatar from '../../components/LogoAvatar';
 import { useToast } from '../../components/ToastContext';
 import { publicService } from '../../services/publicService';
-import { REVIEW_LANGUAGES } from '../../services/businessService';
+import { REVIEW_LANGUAGES, LANGUAGE_LABELS } from '../../services/businessService';
 import { getApiErrorMessage } from '../../services/api';
 import { copyToClipboard } from '../../utils/clipboard';
 import { isSafeHttpUrl } from '../../utils/url';
@@ -115,7 +115,7 @@ export default function ReviewPage() {
   const [additionalFeedback, setAdditionalFeedback] = useState('');
   const [sentiment, setSentiment] = useState('Positive');
   const [length, setLength] = useState('medium');
-  const [language, setLanguage] = useState('English');
+  const [language, setLanguage] = useState('auto');
 
   const [generatedReview, setGeneratedReview] = useState('');
   const [drafts, setDrafts] = useState([]); // array of {style, text}
@@ -225,11 +225,11 @@ export default function ReviewPage() {
           return;
         }
         setBusiness(res.business);
-        setLanguage(
-          REVIEW_LANGUAGES.includes(saved?.language)
-            ? saved.language
-            : res.business.preferredLanguage || 'English'
-        );
+        const preferred = res.business.preferredLanguage || 'auto';
+        const restoredLang = REVIEW_LANGUAGES.includes(saved?.language)
+          ? saved.language
+          : preferred;
+        setLanguage(restoredLang);
         setPageState('active');
 
         const source = searchParams.get('source');
@@ -614,7 +614,7 @@ export default function ReviewPage() {
               >
                 {REVIEW_LANGUAGES.map((lang) => (
                   <option key={lang} value={lang}>
-                    {lang}
+                    {LANGUAGE_LABELS[lang] || lang}
                   </option>
                 ))}
               </select>

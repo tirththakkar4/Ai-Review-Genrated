@@ -142,7 +142,7 @@ async function generatePublicReview(req, res, next) {
     const allowedLengths = ['short', 'medium', 'detailed', 'all'];
     const length = allowedLengths.includes(body.length) ? body.length : 'medium';
 
-    const allowedLanguages = ['English', 'Hindi', 'Gujarati'];
+    const allowedLanguages = ['English', 'Hinglish', 'Gujlish', 'Hindi', 'Gujarati', 'auto'];
     const language = allowedLanguages.includes(body.language)
       ? body.language
       : business.preferredLanguage || 'English';
@@ -179,6 +179,9 @@ async function generatePublicReview(req, res, next) {
     // customer for a bit more detail instead of presenting a thin draft.
     const needsMoreDetails = !hasEnoughDetails(experienceInput, additionalFeedback);
 
+    const storedLanguage =
+      language === 'auto' ? aiResult.languageUsed || 'English' : language;
+
     await Promise.all([
       ReviewGeneration.create({
         businessId: business.businessId,
@@ -187,7 +190,7 @@ async function generatePublicReview(req, res, next) {
         additionalFeedback,
         sentiment,
         length: storedLength,
-        language,
+        language: storedLanguage,
         generatedText: aiResult.text,
         aiProvider: aiResult.provider,
         modelUsed: aiResult.model,
@@ -204,6 +207,7 @@ async function generatePublicReview(req, res, next) {
           sentiment,
           length: storedLength,
           language,
+          ...(language === 'auto' ? { languageUsed: aiResult.languageUsed || 'English' } : {}),
           ...(aiResult.writingStyle ? { writingStyle: aiResult.writingStyle } : {}),
           ...(aiResult.drafts ? { draftCount: aiResult.drafts.length } : {}),
         },

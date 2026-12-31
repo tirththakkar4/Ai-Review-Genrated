@@ -12,7 +12,7 @@ const BUSINESS_CATEGORIES = [
   'Other',
 ];
 
-const SUPPORTED_LANGUAGES = ['English', 'Hindi', 'Gujarati'];
+const SUPPORTED_LANGUAGES = ['auto', 'English', 'Hinglish', 'Gujlish', 'Hindi', 'Gujarati'];
 
 const businessSchema = new mongoose.Schema(
   {

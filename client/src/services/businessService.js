@@ -12,7 +12,23 @@ export const BUSINESS_CATEGORIES = [
   'Other',
 ];
 
-export const REVIEW_LANGUAGES = ['English', 'Hindi', 'Gujarati'];
+export const REVIEW_LANGUAGES = [
+  'auto',
+  'English',
+  'Hinglish',
+  'Gujlish',
+  'Hindi',
+  'Gujarati',
+];
+
+export const LANGUAGE_LABELS = {
+  auto: 'Auto (English / Hinglish / Gujlish)',
+  English: 'English',
+  Hinglish: 'Hinglish',
+  Gujlish: 'Gujlish',
+  Hindi: 'Hindi',
+  Gujarati: 'Gujarati',
+};
 
 export const businessService = {
   async list(params = {}) {

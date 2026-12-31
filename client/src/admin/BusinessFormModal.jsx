@@ -3,6 +3,7 @@ import { X, Upload, Trash2 } from 'lucide-react';
 import {
   BUSINESS_CATEGORIES,
   REVIEW_LANGUAGES,
+  LANGUAGE_LABELS,
   businessService,
 } from '../services/businessService';
 import { getApiErrorMessage } from '../services/api';
@@ -465,7 +466,7 @@ export default function BusinessFormModal({ open, business, onClose, onSaved }) 
               >
                 {REVIEW_LANGUAGES.map((lang) => (
                   <option key={lang} value={lang}>
-                    {lang}
+                    {LANGUAGE_LABELS[lang] || lang}
                   </option>
                 ))}
               </select>
