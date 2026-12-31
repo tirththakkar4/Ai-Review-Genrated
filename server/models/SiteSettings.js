@@ -33,13 +33,14 @@ const siteSettingsSchema = new mongoose.Schema(
         'secondaryColor must be a valid hex color (e.g. #E2CD9F).',
       ],
     },
-    // Optional site-wide brand image (URL). When empty, the app falls back to
-    // per-business logos / initials as it does today.
+    // Optional site-wide brand image (data-URL or external URL).
+    // Stored as a base64 data URL for locally uploaded images (up to 2 MB,
+    // ~2.7 MB in base64). When empty, the app falls back to per-business logos.
     siteImage: {
       type: String,
       trim: true,
       default: '',
-      maxlength: 500,
+      maxlength: 3_500_000,
     },
     // Flag to disable the site image (keeps the stored value for history).
     siteImageEnabled: {

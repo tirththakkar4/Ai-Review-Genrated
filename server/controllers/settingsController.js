@@ -9,7 +9,7 @@ const DEFAULTS = {
 };
 
 async function getSettingsDocument() {
-  let doc = await SiteSettings.findOne({ key: 'site' }).lean();
+  let doc = await SiteSettings.findOne({ key: 'site' });
   if (!doc) {
     doc = await SiteSettings.create({ key: 'site', ...DEFAULTS });
   }
@@ -66,14 +66,30 @@ async function updateSettings(req, res, next) {
       if (body.siteImage === '' || body.siteImage === null) {
         doc.siteImage = '';
       } else {
-        const url = normalizeHttpUrl(String(body.siteImage));
-        if (!isValidHttpUrl(url)) {
-          return res.status(400).json({
-            success: false,
-            message: 'siteImage must be a valid HTTP/HTTPS URL.',
-          });
+        const raw = String(body.siteImage).trim();
+        // Accept either an HTTP/HTTPS URL (e.g. a Drive link) or a base64
+        // data-URL uploaded from the admin UI (kept entirely on the server,
+        // never written to the client bundle).
+        const isDataUrl =
+          /^data:image\/(png|jpe?g|webp|svg\+xml);base64,/i.test(raw);
+        if (isDataUrl) {
+          if (raw.length > 3_000_000) {
+            return res.status(400).json({
+              success: false,
+              message: 'siteImage data URL is too large (max 2MB file).',
+            });
+          }
+          doc.siteImage = raw;
+        } else {
+          const url = normalizeHttpUrl(raw);
+          if (!isValidHttpUrl(url)) {
+            return res.status(400).json({
+              success: false,
+              message: 'siteImage must be a valid HTTP/HTTPS URL or an uploaded image.',
+            });
+          }
+          doc.siteImage = url;
         }
-        doc.siteImage = url;
       }
     }
 

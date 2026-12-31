@@ -50,7 +50,10 @@ app.use((req, res, next) => {
   return corsMiddleware(req, res, next);
 });
 
-app.use(express.json({ limit: '1mb' }));
+// 4mb JSON limit so the admin theme-settings route can accept an uploaded
+// site image encoded as a base64 data URL (max 2MB image -> ~2.7MB string).
+// All /api routes remain protected by apiLimiter.
+app.use(express.json({ limit: '4mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 app.use(sanitizeInput);

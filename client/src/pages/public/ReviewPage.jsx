@@ -10,6 +10,7 @@ import {
   PauseCircle,
   MessageSquare,
   HelpCircle,
+  Image,
 } from 'lucide-react';
 import LogoAvatar from '../../components/LogoAvatar';
 import { useToast } from '../../components/ToastContext';
@@ -31,6 +32,8 @@ const LENGTHS = [
 // ---- Saved progress (survives page refresh) ----
 const STORAGE_PREFIX = 'tt_review_state_v1:';
 const STATE_TTL_MS = 24 * 60 * 60 * 1000; // saved progress is kept for 24 hours
+
+// (No module-level hooks — all theme state lives inside ReviewPage below.)
 
 function loadSavedState(slug) {
   try {
@@ -130,11 +133,57 @@ export default function ReviewPage() {
   // Slug whose saved progress has been restored (saving starts only after this)
   const [hydratedSlug, setHydratedSlug] = useState(null);
 
+  // Theme from backend
+  const [siteTheme, setSiteTheme] = useState({
+    primaryColor: '#C6A76A',
+    secondaryColor: '#E2CD9F',
+    siteImage: '',
+    siteImageEnabled: true,
+  });
+  const [themeLoaded, setThemeLoaded] = useState(false);
+
   const trackedVisitRef = useRef('');
   // Synchronous guard so rapid / angry multi-clicks can never fire two requests
   const generatingRef = useRef(false);
   // Time the saved progress was first created (so the 24h window does not keep extending)
   const savedAtRef = useRef(Date.now());
+
+  // Load theme colors from backend
+  useEffect(() => {
+    let mounted = true;
+    publicService
+      .getSettings()
+      .then((res) => {
+        if (!mounted) return;
+        if (res?.settings) {
+          const s = res.settings;
+          const theme = {
+            primaryColor: s.primaryColor || '#C6A76A',
+            secondaryColor: s.secondaryColor || '#E2CD9F',
+            siteImage: s.siteImage || '',
+            siteImageEnabled: s.siteImageEnabled !== false,
+          };
+          setSiteTheme(theme);
+          // Apply to CSS variables for immediate use
+          document.documentElement.style.setProperty('--gold', theme.primaryColor);
+          document.documentElement.style.setProperty('--border-gold', hexToRgba(theme.primaryColor, 0.35));
+          document.documentElement.style.setProperty('--gold-soft', theme.secondaryColor);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setThemeLoaded(true);
+      });
+    return () => { mounted = false; };
+  }, []);
+
+  // Helper: convert hex to rgba
+  function hexToRgba(hex, alpha) {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
 
   useEffect(() => {
     let mounted = true;
@@ -456,22 +505,45 @@ export default function ReviewPage() {
       <div className="public-container animate-enter">
         {/* TOP: Business Logo, Business Name, Welcome Message */}
         <header className="public-brand-header">
-          <div className="public-logo-ring">
+          {/* Site Image (optional, from admin settings) */}
+          {siteTheme.siteImage && siteTheme.siteImageEnabled && (
+            <div
+              style={{
+                width: '100%',
+                maxWidth: 520,
+                marginBottom: 16,
+                borderRadius: 14,
+                overflow: 'hidden',
+                border: '1px solid rgba(198, 167, 106, 0.3)',
+                background: '#fff',
+              }}
+            >
+              <img
+                src={siteTheme.siteImage}
+                alt={`${business.businessName} banner`}
+                style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'cover' }}
+              />
+            </div>
+          )}
+
+          <div className="public-logo-ring" style={{ borderColor: siteTheme.primaryColor }}>
             <LogoAvatar
               logo={business.logo}
               name={business.businessName}
-              color={business.themeColor || '#C6A76A'}
+              color={business.themeColor || siteTheme.primaryColor}
               size={72}
               radius={18}
             />
           </div>
-          <span className="public-category-pill">{business.category}</span>
+          <span className="public-category-pill" style={{ background: `rgba(${parseInt(siteTheme.primaryColor.slice(1,3),16)}, ${parseInt(siteTheme.primaryColor.slice(3,5),16)}, ${parseInt(siteTheme.primaryColor.slice(5,7),16)}, 0.15)`, borderColor: `rgba(${parseInt(siteTheme.primaryColor.slice(1,3),16)}, ${parseInt(siteTheme.primaryColor.slice(3,5),16)}, ${parseInt(siteTheme.primaryColor.slice(5,7),16)}, 0.38)`, color: siteTheme.primaryColor }}>
+            {business.category}
+          </span>
           <h1 className="public-business-name">{business.businessName}</h1>
           {business.welcomeMessage && <p className="public-welcome">{business.welcomeMessage}</p>}
         </header>
 
         {/* MIDDLE: AI Review Generator */}
-        <main className="public-card">
+        <main className="public-card" style={{ borderTopColor: siteTheme.primaryColor }}>
           <div>
             <h2 className="public-card-title">Your Experience Deserves to Be Heard.</h2>
             <p className="public-card-subtitle">
@@ -572,20 +644,23 @@ export default function ReviewPage() {
             className="btn-ai-generate"
             onClick={() => requestReviewGeneration(length)}
             disabled={generating || selectedLengthUsed}
-            style={
-              selectedLengthUsed && !generating
+            style={{
+              ...(selectedLengthUsed && !generating
                 ? { ...USED_BTN_STYLE, background: '#d9d7d1' }
-                : undefined
-            }
+                : {}),
+              background: generating || selectedLengthUsed ? undefined : 'var(--obsidian)',
+              borderColor: generating || selectedLengthUsed ? undefined : `rgba(${parseInt(siteTheme.primaryColor.slice(1,3),16)}, ${parseInt(siteTheme.primaryColor.slice(3,5),16)}, ${parseInt(siteTheme.primaryColor.slice(5,7),16)}, 0.58)`,
+              color: generating || selectedLengthUsed ? undefined : 'var(--ivory)',
+            }}
           >
             {generating ? (
               <>
-                <span className="spinner" />
+                <span className="spinner" style={{ borderColor: 'rgba(16,17,20,0.22)', borderTopColor: '#101114' }} />
                 <span>Crafting Your Review...</span>
               </>
             ) : (
               <>
-                <Sparkles size={17} />
+                <Sparkles size={17} style={{ color: siteTheme.primaryColor }} />
                 <span>
                   {allLengthsUsed
                     ? 'All review lengths used'
@@ -665,7 +740,12 @@ export default function ReviewPage() {
           )}
 
           {generatedReview !== '' && (
-            <div className="generated-box">
+            <div
+              className="generated-box"
+              style={{
+                borderLeftColor: siteTheme.primaryColor,
+              }}
+            >
               <div
                 style={{
                   display: 'flex',
@@ -679,12 +759,14 @@ export default function ReviewPage() {
                   style={{
                     fontSize: 12,
                     fontWeight: 700,
-                    color: '#7c6230',
+                    color: siteTheme.primaryColor,
                     textTransform: 'uppercase',
                     letterSpacing: '0.05em',
                   }}
                 >
-                  {drafts.length > 0 ? `Draft ${activeDraftIndex + 1} of ${drafts.length} — {drafts[activeDraftIndex]?.style || writingStyle}` : 'Editable Review Draft'}
+                  {drafts.length > 0
+                    ? `Draft ${activeDraftIndex + 1} of ${drafts.length} — ${drafts[activeDraftIndex]?.style || writingStyle}`
+                    : 'Editable Review Draft'}
                 </span>
                 {drafts.length > 1 && (
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -702,9 +784,9 @@ export default function ReviewPage() {
                           padding: '4px 10px',
                           borderRadius: 16,
                           border: '1px solid',
-                          background: i === activeDraftIndex ? 'var(--gold)' : 'transparent',
-                          color: i === activeDraftIndex ? '#101114' : 'var(--warm-grey)',
-                          borderColor: i === activeDraftIndex ? 'var(--gold)' : 'var(--border-dark)',
+                          background: i === activeDraftIndex ? siteTheme.primaryColor : 'transparent',
+                          color: i === activeDraftIndex ? '#ffffff' : '#6b675e',
+                          borderColor: i === activeDraftIndex ? siteTheme.primaryColor : '#dcd6ca',
                           fontSize: 11,
                           fontWeight: 600,
                           cursor: 'pointer',
@@ -739,7 +821,7 @@ export default function ReviewPage() {
                     className="public-btn-outline"
                     onClick={() => requestReviewGeneration(length)}
                     disabled={generating}
-                    style={{ background: 'transparent', borderColor: 'var(--gold)', color: 'var(--gold)' }}
+                    style={{ background: 'transparent', borderColor: siteTheme.primaryColor, color: siteTheme.primaryColor }}
                   >
                     <RefreshCw size={13.5} />
                     <span>Regenerate Alternatives</span>
@@ -781,6 +863,11 @@ export default function ReviewPage() {
                 type="button"
                 className="cta-google-btn"
                 onClick={handleCopyAndContinueToGoogle}
+                style={{
+                  background: `linear-gradient(180deg, #191a1f 0%, var(--obsidian) 100%)`,
+                  borderColor: `rgba(${parseInt(siteTheme.primaryColor.slice(1,3),16)}, ${parseInt(siteTheme.primaryColor.slice(3,5),16)}, ${parseInt(siteTheme.primaryColor.slice(5,7),16)}, 0.65)`,
+                  color: siteTheme.secondaryColor,
+                }}
               >
                 <Copy size={17} />
                 <span>COPY &amp; CONTINUE TO GOOGLE REVIEW</span>
@@ -810,6 +897,7 @@ export default function ReviewPage() {
                 rel="noopener noreferrer"
                 className="social-btn social-whatsapp"
                 onClick={() => handleSocialClick('whatsapp', business.whatsapp.url)}
+                style={{ borderColor: siteTheme.primaryColor }}
               >
                 <WhatsAppBrandIcon />
                 <span>WhatsApp</span>
@@ -822,6 +910,7 @@ export default function ReviewPage() {
                 rel="noopener noreferrer"
                 className="social-btn social-instagram"
                 onClick={() => handleSocialClick('instagram', business.instagram.url)}
+                style={{ borderColor: siteTheme.secondaryColor }}
               >
                 <InstagramBrandIcon />
                 <span>Instagram</span>
