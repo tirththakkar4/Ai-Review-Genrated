@@ -21,7 +21,7 @@ import { copyToClipboard } from '../../utils/clipboard';
 import { isSafeHttpUrl } from '../../utils/url';
 import { getOrCreateSessionId } from '../../utils/formatters';
 
-const SENTIMENTS = ['Positive', 'Neutral', 'Constructive Feedback'];
+const SENTIMENTS = ['Auto', 'Positive', 'Neutral', 'Constructive Feedback'];
 const LENGTHS = [
   { value: 'short', label: 'Short Review' },
   { value: 'medium', label: 'Medium Review' },
@@ -113,7 +113,7 @@ export default function ReviewPage() {
 
   const [experienceInput, setExperienceInput] = useState('');
   const [additionalFeedback, setAdditionalFeedback] = useState('');
-  const [sentiment, setSentiment] = useState('Positive');
+  const [sentiment, setSentiment] = useState('Auto');
   const [length, setLength] = useState('medium');
   const [language, setLanguage] = useState('auto');
 
@@ -209,7 +209,7 @@ export default function ReviewPage() {
     setAdditionalFeedback(
       typeof saved?.additionalFeedback === 'string' ? saved.additionalFeedback : ''
     );
-    setSentiment(SENTIMENTS.includes(saved?.sentiment) ? saved.sentiment : 'Positive');
+    setSentiment(SENTIMENTS.includes(saved?.sentiment) ? saved.sentiment : 'Auto');
     setLength(
       savedUsed.includes(savedLength) && firstFree ? firstFree.value : savedLength
     );
@@ -225,10 +225,18 @@ export default function ReviewPage() {
           return;
         }
         setBusiness(res.business);
-        const preferred = res.business.preferredLanguage || 'auto';
+
+        // Apply business-specific theme color if available
+        if (res.business.themeColor) {
+          const bColor = res.business.themeColor;
+          document.documentElement.style.setProperty('--gold', bColor);
+          document.documentElement.style.setProperty('--border-gold', hexToRgba(bColor, 0.35));
+          // We don't have a secondary color for business yet, so we keep the site one or derive it
+        }
+
         const restoredLang = REVIEW_LANGUAGES.includes(saved?.language)
           ? saved.language
-          : preferred;
+          : 'auto'; // Always default to auto for fresh visits
         setLanguage(restoredLang);
         setPageState('active');
 
@@ -566,20 +574,6 @@ export default function ReviewPage() {
           </div>
 
           <div className="form-field">
-            <label className="form-label" htmlFor="feedback-input">
-              Additional feedback (optional)
-            </label>
-            <input
-              id="feedback-input"
-              type="text"
-              className="form-input"
-              placeholder="Any extra detail you would like to include"
-              value={additionalFeedback}
-              onChange={(e) => setAdditionalFeedback(e.target.value)}
-            />
-          </div>
-
-          <div className="form-field">
             <span className="form-label">Experience Tone</span>
             <div className="pill-group">
               {SENTIMENTS.map((item) => (
@@ -598,7 +592,7 @@ export default function ReviewPage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
               gap: 12,
             }}
           >

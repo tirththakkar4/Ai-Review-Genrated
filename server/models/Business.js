@@ -95,7 +95,7 @@ const businessSchema = new mongoose.Schema(
     preferredLanguage: {
       type: String,
       enum: SUPPORTED_LANGUAGES,
-      default: 'English',
+      default: 'auto',
     },
     welcomeMessage: {
       type: String,

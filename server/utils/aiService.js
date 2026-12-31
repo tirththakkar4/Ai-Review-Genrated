@@ -576,7 +576,7 @@ function buildPrompt({
     "1. Base the review ONLY on the customer's actual input below. NEVER fabricate specific dishes, staff names, treatments, prices, dates, or events the customer did not mention.",
     '2. Mention the exact business name naturally.',
     '3. Avoid robotic buzzwords, hashtags, emojis spam, or exaggerated marketing hype.',
-    "4. Match the customer's chosen sentiment honestly without overclaiming.",
+    "4. Match the customer's chosen sentiment honestly without overclaiming. If sentiment is \"Auto\", determine the most appropriate tone (Positive, Neutral, or Constructive Feedback) based on the customer's facts and language.",
     outputRule,
   ];
 

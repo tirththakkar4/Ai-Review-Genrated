@@ -135,8 +135,8 @@ async function generatePublicReview(req, res, next) {
     const experienceInput = cleanText(body.experienceInput, 1000);
     const additionalFeedback = cleanText(body.additionalFeedback, 600);
 
-    const allowedSentiments = ['Positive', 'Neutral', 'Constructive Feedback'];
-    const sentiment = allowedSentiments.includes(body.sentiment) ? body.sentiment : 'Positive';
+    const allowedSentiments = ['Auto', 'Positive', 'Neutral', 'Constructive Feedback'];
+    const sentiment = allowedSentiments.includes(body.sentiment) ? body.sentiment : 'Auto';
 
     // 'all' = generate short, medium and detailed in a single AI call
     const allowedLengths = ['short', 'medium', 'detailed', 'all'];
