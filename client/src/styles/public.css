@@ -9,7 +9,7 @@
   position: relative;
   overflow-x: hidden;
   background:
-    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(198, 167, 106, 0.14), transparent 60%),
+    radial-gradient(ellipse 80% 40% at 50% 0%, var(--border-gold), transparent 60%),
     var(--ivory);
   color: var(--obsidian);
 }
@@ -48,9 +48,9 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #7c6230;
-  background: rgba(198, 167, 106, 0.15);
-  border: 1px solid rgba(198, 167, 106, 0.38);
+  color: var(--gold);
+  background: var(--border-gold);
+  border: 1px solid var(--border-gold);
 }
 
 .public-business-name {

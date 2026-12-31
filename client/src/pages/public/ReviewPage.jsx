@@ -231,7 +231,12 @@ export default function ReviewPage() {
           const primaryColor = res.business.themeColor;
           const borderColor = res.business.themeBorderColor || primaryColor;
           document.documentElement.style.setProperty('--gold', primaryColor);
-          document.documentElement.style.setProperty('--border-gold', borderColor);
+          document.documentElement.style.setProperty(
+            '--border-gold',
+            borderColor.startsWith('#') && borderColor.length === 7
+              ? hexToRgba(borderColor, 0.3)
+              : borderColor
+          );
         }
 
         const restoredLang = REVIEW_LANGUAGES.includes(saved?.language)
