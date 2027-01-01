@@ -587,12 +587,8 @@ export default function ReviewPage() {
                   type="button"
                   className={`pill-btn ${sentiment === item ? 'active' : ''}`}
                   onClick={() => {
-    if (sentiment === item) {
-      setSentiment('Auto');
-    } else {
-      setSentiment(item);
-    }
-  } }
+                    setSentiment(item);
+                  }}
                 >
                   {item}
                 </button>

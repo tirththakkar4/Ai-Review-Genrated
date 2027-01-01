@@ -35,8 +35,8 @@ const reviewGenerationSchema = new mongoose.Schema(
     },
     sentiment: {
       type: String,
-      enum: ['Positive', 'Neutral', 'Constructive Feedback'],
-      default: 'Positive',
+      enum: ['Auto', 'Positive', 'Neutral', 'Constructive Feedback'],
+      default: 'Auto',
     },
     length: {
       type: String,
